@@ -7,7 +7,6 @@ const FTC = (() => {
 
   const EVENT = "code name type start end location{venue city}";
   const query = `{teamByNumber(number:${TEAM.number}){
-    sponsors
     quickStats(season:${Y}){count tot{value rank} auto{value rank} dc{value rank} eg{value rank}}
     events(season:${Y}){eventCode event{${EVENT}} stats{...on TeamEventStats${Y}{rank wins losses ties opr{totalPointsNp} max{totalPointsNp}}}}
     awards{season eventCode type placement event{name type}}
@@ -33,7 +32,7 @@ const FTC = (() => {
     return {
       season: Y, seasons, events, matches, quick: seasons[Y].quickStats,
       record: { w: n("W"), l: n("L"), t: n("T") },
-      awards: (t?.awards ?? S.awards).filter(a => a.event?.type !== "Scrimmage"),   // practice judging isn't an award sponsors: t?.sponsors?.length ? t.sponsors : S.sponsors,
+      awards: (t?.awards ?? S.awards).filter(a => a.event?.type !== "Scrimmage"),   // practice judging isn't an award
       region: [...(live?.data.eventsSearch ?? S.region)].sort((a, b) => a.start.localeCompare(b.start)),
       updated: live ? new Date(live.at) : null, savedAt: S.savedAt,
     };

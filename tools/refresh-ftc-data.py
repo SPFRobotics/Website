@@ -43,7 +43,6 @@ for y in SEASONS:
 now = SEASONS[-1]
 rest = ask(f"""{{
     teamByNumber(number:{TEAM}){{
-        sponsors
         awards{{season eventCode type placement event{{name type}}}}
         matches(season:{now}){{alliance eventCode match{{id matchNum tournamentLevel hasBeenPlayed
             scores{{...on MatchScores{now}{{red{{totalPointsNp totalPoints tips}} blue{{totalPointsNp totalPoints tips}}}}}}
@@ -54,7 +53,7 @@ rest = ask(f"""{{
 team = rest["teamByNumber"]
 data = clean({
     "savedAt": datetime.date.today().isoformat(), "season": now, "seasons": seasons,
-    "sponsors": team["sponsors"], "awards": team["awards"], "matches": team["matches"],
+    "awards": team["awards"], "matches": team["matches"],
     "region": sorted(rest["eventsSearch"], key=lambda e: e["start"]),
 })
 out = pathlib.Path(__file__).resolve().parent.parent / "js" / "ftc-snapshot.js"

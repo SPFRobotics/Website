@@ -22,7 +22,7 @@ Open `index.html`, or run `python3 -m http.server` in this folder and go to http
 
 **Change the robot tour.** The photos are in `images/robot/` with their backgrounds removed. The words for each mechanism are at the top of `js/robot.js`.
 
-**Show the robot in 3D.** In Onshape, right-click the assembly tab, choose Export and pick GLTF in its single-file form (`.glb`). Save it as `models/robot.glb` and set `ROBOT_3D = "models/robot.glb"` in `js/content.js`. The viewer is already here (`js/model-viewer.min.js`). It works on the real site and at localhost, but not when you open the page straight from a file.
+**Show the robot in 3D.** In Onshape, right-click the assembly tab, choose Export and pick GLTF in its single-file form (`.glb`). Save it as `models/robot.glb` (git ignores this file, so the big export stays on your computer), then shrink it into `models/robot-web.glb` with the steps at the top of `tools/prepare-robot-model.mjs`. `ROBOT_3D` in `js/content.js` points at `models/robot-web.glb`. The viewer is already here (`js/model-viewer.min.js`). Phones and people saving data get the photo tour instead; `PHONE_3D` in `js/robot.js` changes that. It works on the real site and at localhost, but not when you open the page straight from a file.
 
 **Update outreach hours.** Change the numbers in `OUTREACH` in `js/content.js`, and its `to` date. The outreach page shows `from` and `to` as "Year to date".
 

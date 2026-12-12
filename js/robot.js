@@ -37,7 +37,11 @@
   ];
   const YOURS = { name: "Your turn", text: "Drag sideways to spin the robot all the way around, or up and down to tilt it. Use + and − to get a closer look at anything we skipped.", at: { cam: ["35deg 68deg auto", "auto", "auto"], free: true } };
   const webgl = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
-  const steps = ROBOT_3D && location.protocol !== "file:" && webgl ? [...STEPS, YOURS] : STEPS;
+  // Phones and anyone saving data get the photo tour instead of downloading the 3D model (about 3.5 MB).
+  // Set PHONE_3D to true to give phones the 3D tour too.
+  const PHONE_3D = false, net = navigator.connection;
+  const lite = (!PHONE_3D && matchMedia("(max-width: 700px)").matches) || net?.saveData || /2g/.test(net?.effectiveType ?? "");
+  const steps = ROBOT_3D && location.protocol !== "file:" && webgl && !lite ? [...STEPS, YOURS] : STEPS;
   const list = `<ol class="steps">${steps.map((s, i) => `<li data-s="${i}"><div><h3>${s.name}</h3><p>${s.text}</p></div></li>`).join("")}</ol>`;
   let go, aim = () => {};
 
@@ -52,7 +56,8 @@
       <div class="tools" hidden><button type="button" data-z=".8" aria-label="Zoom in">+</button><button type="button" data-z="1.25" aria-label="Zoom out">−</button><button type="button" data-z="0">Reset view</button></div><p class="hint" hidden>Drag to spin</p></div>${list}`;
     const stage = $(".stage", box), mv = $("model-viewer", box), lines = $(".lines", box), load = $(".load", box), tools = $(".tools", box), hint = $(".hint", box);
     // The model is meshopt-compressed, so the viewer needs this decoder. It only loads near the tour.
-    self.ModelViewerElement = { ...self.ModelViewerElement, meshoptDecoderLocation: "https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.js" };
+    // It's the copy from the same meshoptimizer that tools/prepare-robot-model.mjs compresses with.
+    self.ModelViewerElement = { ...self.ModelViewerElement, meshoptDecoderLocation: "js/vendor/meshopt_decoder.js" };
     new IntersectionObserver(([e], io) => { if (!e.isIntersecting) return; io.disconnect(); const s = document.createElement("script"); s.type = "module"; s.src = "js/model-viewer.min.js"; document.head.append(s); mv.setAttribute("src", ROBOT_3D); }, { rootMargin: "100% 0px" }).observe(box);
     mv.addEventListener("progress", e => load.style.setProperty("--p", `${Math.round(e.detail.totalProgress * 100)}%`));
     mv.addEventListener("error", () => { load.querySelector("b").textContent = "The 3D robot couldn’t load. Try refreshing."; });
