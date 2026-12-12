@@ -24,125 +24,16 @@
 <script src="js/pages.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="bar">
-    <a class="brand" href="index.html" aria-label="Raider Robotics, home"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><span>Raider Robotics</span><small>17670</small></a>
-    <button class="menu-btn" aria-expanded="false" aria-controls="nav"><span class="menu-bars" aria-hidden="true"></span>Menu</button>
-    <nav id="nav" aria-label="Main">
-      <a href="index.html">Home</a>
-      <div class="drop on">
-        <button class="drop-btn" aria-expanded="false">Team<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
-        <div class="drop-menu"><a href="team.html" aria-current="page">Competition team</a><a href="club.html">Club team</a><a href="alumni.html">Alumni</a></div>
-      </div>
-      <a href="season.html">Season</a>
-      <a href="record.html">Record</a>
-      <a href="events.html">Events</a>
-      <a href="outreach.html">Outreach</a>
-      <a href="sponsors.html">Sponsors</a>
-      <a href="resources.html">Resources</a>
-      <a class="btn small" href="contact.html">Contact us</a>
-    </nav>
-  </div>
-  <div class="trail" aria-hidden="true"><i></i><b></b></div>
-</header>
+<script src="js/shell.js"></script>
 <main id="main">
 <section class="head"><div class="wrap solo"><div><h1>Meet the hive</h1><p class="lede">Fifteen students, three subteams and one robot. This is our 2026&#8288;–&#8288;27 competition team.</p></div><div class="pic"><img src="images/team.webp" srcset="images/team-small.webp 1100w, images/team.webp 2200w" sizes="(min-width: 1240px) 1144px, 94vw" width="2200" height="970" alt="The whole team and our mentors in the school hallway, wearing matching bee hoodies"></div></div></section>
 <section><div class="wrap">
   <div class="chips" role="group" aria-label="Show a subteam" id="chips"></div>
-  <ul class="roster lead" id="leads">
-    <li class="person" data-depts="Business">
-      <div class="cellpic"><img src="images/team/morgan-m.webp" width="600" height="693" alt="Morgan M." loading="lazy"></div>
-      <h3>Morgan M.</h3><p class="role">Business Lead</p><p class="line">“Meeting new people! I love going to competition and making friends!”</p>
-    </li>
-    <li class="person" data-depts="Programming">
-      <div class="cellpic"><img src="images/team/om-r.webp" width="600" height="693" alt="Om R." loading="lazy"></div>
-      <h3>Om R.</h3><p class="role">Programming Lead</p><p class="line">“The bus drive home after FTC competitions.”</p>
-    </li>
-    <li class="person" data-depts="Mechanical">
-      <div class="cellpic"><img src="images/team/cameron-g.webp" width="600" height="693" alt="Cameron G." loading="lazy"></div>
-      <h3>Cameron G.</h3><p class="role">Mechanical Lead</p><p class="line">“The journey to building and designing a high level robot, and watching the robot compete.”</p>
-    </li>
-  </ul>
-  <ul class="roster" id="members">
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/matthew-g.webp" width="600" height="693" alt="Matthew G." loading="lazy"></div>
-      <h3>Matthew G.</h3><p class="role">Mechanical &amp; Business</p><p class="line">“The community’s passion for spreading STEM awareness.”</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/liam-j.webp" width="600" height="693" alt="Liam J." loading="lazy"></div>
-      <h3>Liam J.</h3><p class="role">Mechanical &amp; Business</p><p class="line">“Sportsmanship and collaboration between teams at meets.”</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/alex-w.webp" width="600" height="693" alt="Alex W." loading="lazy"></div>
-      <h3>Alex W.</h3><p class="role">Mechanical &amp; Business</p><p class="line">Favorite food: sushi</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/vihaan-s.webp" width="600" height="693" alt="Vihaan S." loading="lazy"></div>
-      <h3>Vihaan S.</h3><p class="role">Mechanical &amp; Business</p><p class="line">Has fun with the friendly community</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/rigved-r.webp" width="600" height="693" alt="Rigved R." loading="lazy"></div>
-      <h3>Rigved R.</h3><p class="role">Mechanical &amp; Business</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/sakon-w.webp" width="600" height="693" alt="Sakon W." loading="lazy"></div>
-      <h3>Sakon W.</h3><p class="role">Mechanical &amp; Business</p><p class="line">Enjoys the FTC community</p>
-    </li>
-    <li class="person" data-depts="Business">
-      <div class="cellpic"><img src="images/team/bronwyn-b.webp" width="600" height="693" alt="Bronwyn B." loading="lazy"></div>
-      <h3>Bronwyn B.</h3><p class="role">Business</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/olivia-s.webp" width="600" height="693" alt="Olivia S." loading="lazy"></div>
-      <h3>Olivia S.</h3><p class="role">Mechanical &amp; Business</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/joshua-z.webp" width="600" height="693" alt="Joshua Z." loading="lazy"></div>
-      <h3>Joshua Z.</h3><p class="role">Mechanical &amp; Business</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/aiden-g.webp" width="600" height="693" alt="Aiden G." loading="lazy"></div>
-      <h3>Aiden G.</h3><p class="role">Mechanical &amp; Business</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/miko-m.webp" width="600" height="693" alt="Miko M." loading="lazy"></div>
-      <h3>Miko M.</h3><p class="role">Mechanical &amp; Business</p>
-    </li>
-    <li class="person" data-depts="Mechanical Business">
-      <div class="cellpic"><img src="images/team/hriday-s.webp" width="600" height="693" alt="Hriday S." loading="lazy"></div>
-      <h3>Hriday S.</h3><p class="role">Mechanical &amp; Business</p>
-    </li>
-  </ul>
+  <ul class="roster lead" id="leads"></ul>
+  <ul class="roster" id="members"></ul>
 </div></section>
 <section class="mist" id="coaches" hidden><div class="wrap"><h2>Coaches and mentors</h2><ul class="plain"></ul></div></section>
 <section class="mist"><div class="wrap ask"><div><h2>Not on the list yet?</h2><p>The competition team is capped at 15 students. Our club team isn’t capped at all.</p></div><div class="btns"><a class="btn" href="club.html">Join the club team</a></div></div></section>
 </main>
-<footer>
-  <div class="foot">
-    <div class="foot-id"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><p><b>Raider Robotics</b>FTC Team 17670<br>Scotch Plains-Fanwood High School<br>Scotch Plains, New Jersey</p></div>
-    <nav aria-label="Footer">
-      <a href="index.html">Home</a>
-      <a href="team.html" aria-current="page">Competition team</a>
-      <a href="club.html">Club team</a>
-      <a href="alumni.html">Alumni</a>
-      <a href="season.html">Season</a>
-      <a href="record.html">Record</a>
-      <a href="events.html">Events</a>
-      <a href="outreach.html">Outreach</a>
-      <a href="sponsors.html">Sponsors</a>
-      <a href="resources.html">Resources</a>
-      <a href="contact.html">Contact us</a>
-    </nav>
-    <div class="foot-do">
-      <a href="mailto:raiderrobotics@spfk12.org">raiderrobotics@spfk12.org</a>
-      <a href="https://www.instagram.com/raider_robotics17670/" target="_blank" rel="noopener">Instagram</a>
-      <a href="https://ftcscout.org/teams/17670" target="_blank" rel="noopener">Our stats on FTC Scout</a>
-      <button class="calm-btn" type="button" hidden></button>
-    </div>
-  </div>
-</footer>
-<script src="js/markup.js"></script>
-<script src="js/shell.js"></script>
 </body>
 </html>

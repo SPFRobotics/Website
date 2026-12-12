@@ -1,3 +1,3 @@
-# The raw Onshape export: too big for git. Track the processed web, field and tour models.
+# The raw Onshape export: too big for git. Only models/robot-web.glb goes on the site.
 models/robot.glb
 node_modules/

@@ -14,7 +14,6 @@
 <link rel="icon" href="images/mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/season.css">
 <noscript><style>[data-in] { opacity: 1 !important; transform: none !important; }</style></noscript>
 <script src="js/content.js"></script>
 <script src="js/join-emails.js"></script>
@@ -22,186 +21,72 @@
 <script src="js/bees.js" defer></script>
 <script src="js/comb.js" defer></script>
 <script src="js/site.js" defer></script>
-<script type="module" src="js/season.js"></script>
+<script src="js/robot.js" defer></script>
+<script src="js/hive.js" defer></script>
+<script type="module" src="js/field.js"></script>
 <script src="js/pages.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="bar">
-    <a class="brand" href="index.html" aria-label="Raider Robotics, home"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><span>Raider Robotics</span><small>17670</small></a>
-    <button class="menu-btn" aria-expanded="false" aria-controls="nav"><span class="menu-bars" aria-hidden="true"></span>Menu</button>
-    <nav id="nav" aria-label="Main">
-      <a href="index.html">Home</a>
-      <div class="drop">
-        <button class="drop-btn" aria-expanded="false">Team<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
-        <div class="drop-menu"><a href="team.html">Competition team</a><a href="club.html">Club team</a><a href="alumni.html">Alumni</a></div>
-      </div>
-      <a href="season.html" aria-current="page">Season</a>
-      <a href="record.html">Record</a>
-      <a href="events.html">Events</a>
-      <a href="outreach.html">Outreach</a>
-      <a href="sponsors.html">Sponsors</a>
-      <a href="resources.html">Resources</a>
-      <a class="btn small" href="contact.html">Contact us</a>
-    </nav>
-  </div>
-  <div class="trail" aria-hidden="true"><i></i><b></b></div>
-</header>
-<main id="main" class="season-page">
-<section class="season-intro">
-  <div class="wrap">
-    <div>
-      <p class="kicker">FTC 17670  /  2026–27 season</p>
-      <h1>BIO<span>BUZZ</span></h1>
-      <p class="lede">Collect pollen, fill the raised cell and tip the hive. Take a seat at the field or follow a ball through our robot.</p>
-      <div class="btns"><a class="btn" href="#play">Watch the match</a><a class="btn quiet" href="#robot">Explore the robot</a></div>
-    </div>
-    <div class="season-photo">
-      <div class="built-photo">
-        <img src="images/robot/front-small.webp" width="900" height="794" alt="Team 17670’s robot with blue intake wedges and mecanum wheels">
-      </div>
-      <div class="drawing" hidden><img src="images/robot/front-lines.webp" width="1133" height="1000" alt=""></div>
-      <label class="compare" hidden>
-        <span aria-hidden="true">↔</span>
-        <input type="range" aria-label="Compare the robot drawing and finished build" min="0" max="100" value="31">
-      </label>
-    </div>
-  </div>
+<script src="js/shell.js"></script>
+<main id="main">
+<section class="head">
+  <div class="wrap"><div><h1>BIOBUZZ, our 2026&#8288;–&#8288;27 season</h1><p class="lede">Two alliances, two very tippy hives. Here’s the game, and the robot we built to play it.</p></div>
+  <div class="video" data-yt="sUH3z5a5S9I" data-title="BIOBUZZ game animation"></div></div>
 </section>
-<section class="game" id="play">
-  <div class="wrap field-wrap">
-    <p class="kicker">Match simulation</p>
-    <h2>From the sidelines</h2>
-    <p class="lede">Follow the blue robot marked 17670. Watch us fill the high side of the hive, then see why we have to aim at the other side.</p>
-    <div id="field-wrap" hidden>
-      <div class="broadcast">
-        <div class="scorestrip">
-          <strong>17670</strong>
-          <span>Auto <b id="auto-count">0</b></span>
-          <span>Teleop <b id="tele-count">0</b></span>
-          <span><b id="tip-score">0</b> tip points</span>
-          <output id="phase">Auto 0:30</output>
-        </div>
-        <div class="pitch" id="field-game">
-          <p class="ph-wait">Setting up the field…</p>
-          <strong class="team-tag" hidden>17670</strong>
-          <strong class="tip-callout" role="status"></strong>
-        </div>
-        <div class="commentary" aria-live="polite" aria-atomic="true">
-          <b id="moment">Autonomous</b>
-          <p id="comment">For the first 30 seconds, the robots run on code. Look for yellow pollen in front of 17670.</p>
-        </div>
-        <div class="replay">
-          <button type="button" id="run">Play</button>
-          <input type="range" min="0" max="158" step="0.1" value="0" aria-label="Match time">
-          <label>Speed <select id="speed" aria-label="Playback speed">
-            <option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option>
-          </select></label>
-          <button type="button" id="restart">Restart</button>
-        </div>
-      </div>
-      <div class="moments" role="group" aria-label="Jump to a play">
-        <button data-time="0">Opening move</button>
-        <button data-time="9">First tip</button>
-        <button data-time="38">Human player</button>
-        <button data-time="98">Last minute</button>
-        <button data-time="145">Final tip</button>
-      </div>
-      <p class="small-print">An illustrative match. The tally shows only 17670’s hive tips, worth 20 points each.</p>
-    </div>
-    <p id="field-fallback" class="lede">The 3D replay needs WebGL and a web server. <a href="#rules">See how the game works</a>.</p>
-  </div>
-</section>
-<section class="robot" id="robot">
+<section>
   <div class="wrap">
-    <p class="kicker">Inside the robot</p>
-    <h2>Follow a game piece</h2>
-    <div class="tour" id="tour">
-      <div class="tour-panel">
-        <div class="stage">
-          <img class="poster" src="images/robot/front-small.webp" width="900" height="794" loading="lazy" alt="Raider Robotics 17670 with its intake facing forward">
-          <div class="tools" hidden>
-            <button type="button" data-zoom=".8" aria-label="Zoom in">+</button>
-            <button type="button" data-zoom="1.25" aria-label="Zoom out">−</button>
-            <button type="button" data-zoom="0">Reset view</button>
-          </div>
-          <span class="hint" hidden>Drag to rotate</span>
-        </div>
-        <div class="mechanisms">
-          <div class="piece-select" role="group" aria-label="Game piece" hidden>
-            <button data-piece="pollen" aria-pressed="true">Pollen</button>
-            <button data-piece="nectar" aria-pressed="false">Blue nectar</button>
-          </div>
-          <div class="description">
-            <h3>From the floor to the hive</h3>
-            <p>Blue wedges guide each ball to a spinning intake. Inside the robot, tubing wheels lift it to one of two launchers.</p>
-          </div>
-          <div class="path-control" hidden>
-            <button type="button" id="follow">Play path</button>
-            <input type="range" min="0" max="1000" value="0" aria-label="Follow a game piece through the robot">
-          </div>
-          <div class="choices" role="group" aria-label="Robot mechanism"></div>
-          <p class="tour-help">The 3D tour shows an approximate path through our CAD model.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-<section id="rules">
-  <div class="wrap">
-    <h2>How BIOBUZZ works</h2>
+    <h2>The game in four moves</h2>
     <ol class="rules" style="list-style:none">
       <li data-in><svg viewBox="0 0 96 96"><g stroke="#12144f" stroke-width="4"><circle cx="30" cy="62" r="20" fill="#ffc629"/><circle cx="66" cy="66" r="16" fill="#ffc629"/><circle cx="52" cy="30" r="17" fill="#3a40c4"/></g><g fill="#12144f"><circle cx="24" cy="58" r="3"/><circle cx="36" cy="60" r="3"/><circle cx="29" cy="70" r="3"/><circle cx="62" cy="62" r="3"/><circle cx="71" cy="68" r="3"/></g></svg><h3>Collect</h3><p>Robots scoop up yellow pollen from the field, the gardens and the bottom of the flowers, holding no more than 4 at a time. Every hive tip lets your human player bring in one nectar in your alliance’s color, and with a minute left the rest come in. Anything dropped in your garden is worth a point.</p></li>
       <li data-in style="--d:.08s"><svg viewBox="0 0 120 96" fill="none" stroke="#12144f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M34 92 60 46l26 46"/><path d="M26 32 94 58" stroke="#3a40c4" stroke-width="6"/><path d="M6 10v16l12 10h18l12-10V10" fill="#fff1c9"/><path d="M76 44v14l10 9h16l10-9V44" /><circle cx="27" cy="22" r="7" fill="#ffc629"/></svg><h3>Tip the hive</h3><p>Each alliance has its own hive, balanced on a pivot like a see-saw. Launch enough pollen or nectar into its raised cell and it swings over, raising the other cell. Every tip is 20 points, in autonomous or driving, and anything still sitting in the raised cell at the end is worth 2.</p></li>
       <li data-in style="--d:.16s"><svg viewBox="0 0 96 96" stroke="#12144f" stroke-width="4"><path d="M32 22v70M64 22v70" stroke="#2f9e44" stroke-width="9"/><rect x="22" y="10" width="52" height="13" rx="5" fill="#f08c00"/><circle cx="48" cy="80" r="11" fill="#ffc629"/><circle cx="48" cy="58" r="11" fill="#ffc629"/><circle cx="48" cy="36" r="11" fill="#3a40c4"/></svg><h3>Claim the flowers</h3><p>Flowers open for scoring in the last minute. Drop balls in the top, and whoever has their nectar highest owns the flower: 2 points for every ball inside, no matter who put it there. The lowest nectar earns its alliance 5 more.</p></li>
       <li data-in style="--d:.24s"><svg viewBox="0 0 96 96" fill="none" stroke="#12144f" stroke-width="4"><path d="M8 88V50h80v38" stroke="#3a40c4" stroke-width="5"/><rect x="24" y="44" width="48" height="28" rx="6" fill="#232691"/><circle cx="34" cy="76" r="9" fill="#ffc629"/><circle cx="62" cy="76" r="9" fill="#ffc629"/><path d="M48 8v20m-9-9 9 10 9-10" stroke-linecap="round"/></svg><h3>Head home</h3><p>Leaving the wall in autonomous is 3 points, and parking in your loading zone is 5, at the end of autonomous and again at the end of the match. A match is 30 seconds of autonomous, an 8 second break, then 2 minutes of driving.</p></li>
     </ol>
-    <div class="film-row">
-      <div class="video" data-yt="sUH3z5a5S9I" data-title="BIOBUZZ game animation"></div>
+    <div class="videos">
       <div class="video" data-yt="47X9sYnPijw" data-title="Walk the real field"></div>
-      <div class="video" data-yt="HQwDTDON5I4" data-title="BIOBUZZ StarterBots"></div>
+      <div><div class="video" data-yt="HQwDTDON5I4" data-title="BIOBUZZ StarterBots"></div><p>Want to try it yourself? <a href="#play">Play a full match</a>, or read the <a href="https://ftc-resources.firstinspires.org/ftc/game/cm-html" target="_blank" rel="noopener">official manual</a>.</p></div>
     </div>
-    <a class="manual" href="https://ftc-resources.firstinspires.org/ftc/game/cm-html">Read the official game manual →</a>
   </div>
 </section>
-<section class="mist">
+<section class="robot" id="robot">
   <div class="wrap">
-    <h2>Behind the build</h2>
+    <h2>Meet the robot</h2><p class="lede">Scroll to see how it works, one mechanism at a time.</p>
+    <div class="tour" id="tour"></div>
+  </div>
+</section>
+<section>
+  <div class="wrap">
+    <h2>Three subteams, one robot</h2>
     <div class="jobs">
-      <article data-in><div class="pic"><img src="images/photos/workbench.webp" width="1400" height="1050" loading="lazy" alt="A team member assembling tubing rollers at a desk, with the robot’s CAD model on screen"></div><h3>Mechanical</h3><p>We combine new parts with the best of last year’s robot, then refine the intake and launchers between meets.</p></article>
-      <article data-in style="--d:.08s"><div class="pic"><img src="images/photos/drive-team.webp" width="950" height="720" loading="lazy" alt="Four team members standing beside our robot in a school gym"></div><h3>Programming</h3><p>We test and tune the code that guides the robot through the first 30 seconds of each match.</p></article>
-      <article data-in style="--d:.16s"><div class="pic"><img src="images/photos/info-table.webp" width="1400" height="1050" loading="lazy" alt="Our table at a league meet, with flyers, buttons and our engineering portfolio"></div><h3>Business</h3><p>We organize outreach, raise funds and tell the story of our robot to judges and neighbors.</p></article>
+      <article data-in><div class="pic"><img src="images/photos/workbench.webp" width="1400" height="1050" loading="lazy" alt="A team member assembling tubing rollers at a desk, with the robot’s CAD model on screen"></div><h3>Mechanical</h3><p>Spends the first month building a new robot from fresh parts and last year’s best ones, then the rest of the season making it score more.</p></article>
+      <article data-in style="--d:.08s"><div class="pic"><img src="images/photos/drive-team.webp" width="950" height="720" loading="lazy" alt="Four team members standing beside our robot in a school gym"></div><h3>Programming</h3><p>Writes the code that runs the robot by itself for the first 30 seconds, in a steady loop of testing and improving.</p></article>
+      <article data-in style="--d:.16s"><div class="pic"><img src="images/photos/info-table.webp" width="1400" height="1050" loading="lazy" alt="Our table at a league meet, with flyers, buttons and our engineering portfolio"></div><h3>Business</h3><p>Runs outreach, our table at meets and fundraising, and makes sure judges and neighbors know the story behind the robot.</p></article>
     </div>
-    <a class="manual" href="team.html">Meet the competition team →</a>
+  </div>
+</section>
+<section class="game" id="play">
+  <div class="wrap field-wrap" id="field-wrap" hidden>
+    <div class="field-head">
+      <h2>Play a full BIOBUZZ match</h2>
+      <p class="lede">Both hives, both alliances, four robots. Watch a 30-second autonomous with every path drawn out, then take a robot and drive it yourself.</p>
+    </div>
+    <div class="pitch" id="field-game" aria-label="BIOBUZZ field, in 3D"><p class="ph-wait">Loading the field…</p></div>
+    <div class="ph-help">
+      <div><b>Drive</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move, <kbd>Q</kbd> <kbd>E</kbd> to turn. Driving into pollen picks it up, 4 at a time.</span></div>
+      <div><b>Score</b><span>Hold <kbd>Space</kbd> to launch. The robot turns to your raised cell by itself; five in and the hive tips. In the last minute, <kbd>F</kbd> drops into a flower and <kbd>G</kbd> into your garden.</span></div>
+      <div><b>Look</b><span><kbd>1</kbd> bird’s eye, <kbd>2</kbd> driver, <kbd>3</kbd> third person, <kbd>P</kbd> paths on or off. On a phone, use the stick and buttons.</span></div>
+      <div><b>Simplified</b><span>Our own simulation. The robots and autonomous routines are made up, the hive tips after five balls (the real one tips on weight), and flower and pollen spots are close, not exact.</span></div>
+    </div>
+  </div>
+  <div class="wrap" id="hive-wrap">
+    <div id="hive-game"></div>
+    <div>
+      <h2>Try the game yourself</h2>
+      <p class="lede">The hive balances like a see-saw. Fill the raised side with pollen and the whole thing swings over. This one is just your alliance’s blue hive; the real field has a red one right beside it.</p>
+      <div class="guide" id="hive-guide"></div>
+    </div>
   </div>
 </section>
 </main>
-<footer>
-  <div class="foot">
-    <div class="foot-id"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><p><b>Raider Robotics</b>FTC Team 17670<br>Scotch Plains-Fanwood High School<br>Scotch Plains, New Jersey</p></div>
-    <nav aria-label="Footer">
-      <a href="index.html">Home</a>
-      <a href="team.html">Competition team</a>
-      <a href="club.html">Club team</a>
-      <a href="alumni.html">Alumni</a>
-      <a href="season.html" aria-current="page">Season</a>
-      <a href="record.html">Record</a>
-      <a href="events.html">Events</a>
-      <a href="outreach.html">Outreach</a>
-      <a href="sponsors.html">Sponsors</a>
-      <a href="resources.html">Resources</a>
-      <a href="contact.html">Contact us</a>
-    </nav>
-    <div class="foot-do">
-      <a href="mailto:raiderrobotics@spfk12.org">raiderrobotics@spfk12.org</a>
-      <a href="https://www.instagram.com/raider_robotics17670/" target="_blank" rel="noopener">Instagram</a>
-      <a href="https://ftcscout.org/teams/17670" target="_blank" rel="noopener">Our stats on FTC Scout</a>
-      <button class="calm-btn" type="button" hidden></button>
-    </div>
-  </div>
-</footer>
-<script src="js/markup.js"></script>
-<script src="js/shell.js"></script>
 </body>
 </html>
