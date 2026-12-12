@@ -33,7 +33,7 @@ const ROSTER = [
   { name: "Liam J.",    role: "Mechanical & Business",    photo: "liam-j",    depts: ["Mechanical", "Business"],  line: "“Sportsmanship and collaboration between teams at meets.”" },
   { name: "Alex W.",    role: "Mechanical & Business",    photo: "alex-w",    depts: ["Mechanical", "Business"],  line: "Favorite food: sushi" },
   { name: "Vihaan S.",  role: "Mechanical & Business",    photo: "vihaan-s",  depts: ["Mechanical", "Business"],  line: "Has fun with the friendly community" },
-  { name: "Rigved R.",  role: "Mechanical & Programming", photo: "rigved-r",  depts: ["Mechanical", "Programming"], line: "" },
+  { name: "Rigved R.",  role: "Mechanical & Business",    photo: "rigved-r",  depts: ["Mechanical", "Business"],  line: "" },
   { name: "Sakon W.",   role: "Mechanical & Business",    photo: "sakon-w",   depts: ["Mechanical", "Business"],  line: "Enjoys the FTC community" },
   { name: "Bronwyn B.", role: "Business",                 photo: "bronwyn-b", depts: ["Business"],                line: "" },
   { name: "Olivia S.",  role: "Mechanical & Business",    photo: "olivia-s",  depts: ["Mechanical", "Business"],  line: "" },
