@@ -4,10 +4,11 @@
 //                itself, as ours does, and tips the hive twice), then 30 seconds of driving against a
 //                computer-driven red alliance, then parking.
 // Scoring is the real scoring for what's here: 20 points a tip, 5 for finishing in the loading zone.
+// The real hive tips on weight; NEED = 5 is our stand-in. HOLD = 4 is the real limit (G407).
 // Mouse to drive, click or hold to launch. With a finger, slide to drive and it launches when lined up. Keyboard: arrow keys and space.
 (() => {
   const box = $("#hive-game"); if (!box) return;
-  const W = 640, H = 420, FLOOR = 384, PX = 320, PY = 188, ARM = 118, TILT = .36, NEED = 5, HOLD = 6, G = 900, INK = "#12144f", ZONE = 112, REACH = 96;
+  const W = 640, H = 420, FLOOR = 384, PX = 320, PY = 188, ARM = 118, TILT = .36, NEED = 5, HOLD = 4, G = 900, INK = "#12144f", ZONE = 112, REACH = 96;
   const AUTO = 7, SWAP = 3, DRIVE = 30, LATE = 8;        // seconds in each part of a match
 
   // ---------- One field: robot, pollen, flowers and a hive. Two of them run in a match. ----------
@@ -17,7 +18,7 @@
     const cell = side => { const c = Math.cos(angle), s = Math.sin(angle), x = side * ARM; return { x: PX + x * c + 34 * s, y: PY + x * s - 34 * c }; };
     const toward = () => bot.x < PX ? 1 : -1, loose = (x, y = FLOOR - 9) => ({ x, y, vx: 0, vy: 0, r: 9, turn: Math.random() * 6 });
     f.reset = () => {
-      bot = { x: 70, to: 70, dir: 1, load: 5, wheel: 0, roll: 0, v: 0 }; balls = [190, 232, 268, 300, 352, 390, 436, 480, 530].map(x => loose(x + Math.random() * 16 - 8));
+      bot = { x: 70, to: 70, dir: 1, load: HOLD, wheel: 0, roll: 0, v: 0 }; balls = [190, 232, 268, 300, 352, 390, 436, 480, 530].map(x => loose(x + Math.random() * 16 - 8));
       held = []; flowers = [{ x: 18, n: 3, t: 0 }, { x: W - 18, n: 3, t: 0 }]; lean = -1; angle = TILT; shake = cool = rest = 0; firing = emptying = false; f.tips = f.launched = f.picked = 0; f.keys = {}; f.down = false;   // lean -1: the left cell is up
     };
     Object.defineProperties(f, { x: { get: () => bot.x }, load: { get: () => bot.load }, to: { set: x => { bot.to = x; } }, parked: { get: () => bot.x < ZONE }, lined: { get: () => Math.abs(bot.x + toward() * REACH - cell(lean).x) < 34 }, held: { get: () => held.length } });
@@ -33,7 +34,7 @@
     }
     // What the robot does by itself: launch what it holds, then go and find more.
     function think() {
-      if (!bot.load) emptying = false; if (bot.load >= NEED || (bot.load && !balls.some(b => b.still))) emptying = true;
+      if (!bot.load) emptying = false; if (bot.load >= Math.min(NEED, HOLD) || (bot.load && !balls.some(b => b.still))) emptying = true;
       if (emptying) { bot.to = cell(lean).x + lean * REACH; firing = Math.abs(bot.to - bot.x) < 12 && Math.abs(angle + lean * TILT) < .1; }
       else { firing = false; const near = balls.filter(b => b.still).sort((a, b) => Math.abs(a.x - bot.x) - Math.abs(b.x - bot.x))[0]; if (near) bot.to = near.x; }
     }
@@ -61,13 +62,25 @@
     // ---------- drawing ----------
   const path = (pts, close = true) => { g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); if (close) g.closePath(); };
   const ball = (x, y, r = 9, turn = 0) => { g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = "#ffc629"; g.strokeStyle = INK; g.lineWidth = r / 4.5; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = INK; for (const [a, b] of [[-.35, -.25], [.35, -.35], [0, .4]]) { g.beginPath(); g.arc(a * r, b * r, r * .15, 0, 7); g.fill(); } g.restore(); };
+  // One hive cell: a honeycomb basket, open at the top. The raised one glows honey and shows
+  // how many more pollen it needs before the hive tips.
+  const CUP = [[-46, -26], [-46, 10], [-23, 34], [23, 34], [46, 10], [46, -26]];
+  const hexAt = (x, y, r) => path([0, 1, 2, 3, 4, 5].map(k => [x + r * Math.cos(Math.PI / 3 * k + Math.PI / 6), y + r * Math.sin(Math.PI / 3 * k + Math.PI / 6)]));
   function drawCell(side) {
     const c = cell(side), lit = side === lean;
-    g.save(); g.translate(c.x, c.y); g.rotate(angle * .9);
-    path([[-46, -26], [-46, 14], [-24, 34], [24, 34], [46, 14], [46, -26]], false);      // a cup: open at the top
-    g.fillStyle = lit ? "rgba(255,198,41,.28)" : "rgba(58,64,196,.1)"; g.fill();
-    g.lineWidth = 6; g.lineJoin = g.lineCap = "round"; g.strokeStyle = tone.line; g.stroke(); g.restore();
-    if (lit) held.forEach((b, i) => ball(c.x + b.x, c.y + b.y, 9, i));
+    g.save(); g.translate(c.x, c.y); g.rotate(angle * .9); g.lineJoin = g.lineCap = "round";
+    path(CUP); g.fillStyle = lit ? "#fff1c9" : "#eef0fb"; g.fill();
+    g.save(); path(CUP); g.clip(); g.strokeStyle = lit ? "rgba(229,159,0,.45)" : "rgba(58,64,196,.16)"; g.lineWidth = 1.5;        // honeycomb inside
+    for (let row = 0, y = -30; y < 44; row++, y += 13.5) for (let x = -54 + (row % 2) * 7.8; x < 56; x += 15.6) { hexAt(x, y, 9); g.stroke(); }
+    g.restore();
+    path(CUP, false); g.lineWidth = 6; g.strokeStyle = lit ? "#e59f00" : tone.line; g.stroke();
+    g.fillStyle = lit ? "#e59f00" : tone.line; for (const x of [-46, 46]) { g.beginPath(); g.roundRect(x - 7, -31, 14, 8, 4); g.fill(); }      // lips
+    g.restore();
+    if (!lit) return;
+    held.forEach((b, i) => ball(c.x + b.x, c.y + b.y, 9, i));
+    for (let i = 0; i < NEED; i++) {                                    // progress pips above the raised cell
+      hexAt(c.x - 28 + i * 14, c.y - 50, 6); g.fillStyle = i < held.length ? "#ffc629" : "#fff"; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+    }
   }
   // Our robot from the side, facing right: silver frame, black launcher plates with fins at the
   // back, intake bar on long arms at the front, blue ramp wedge, black and yellow mecanum wheels.
@@ -80,7 +93,7 @@
     };
     g.fillStyle = "#3a5fc8"; g.strokeStyle = "#233f94"; g.lineWidth = 1.5; path([[30, -22], [52, -3], [30, -3]]); g.fill(); g.stroke();
     bar(-12, -82, 8, 62); bar(20, -66, 8, 46); bar(-12, -50, 40, 8);
-    g.fillStyle = "rgba(255,255,255,.65)"; g.fillRect(-4, -42, 24, 18); for (let i = 0; i < bot.load; i++) ball(1 + (i % 3) * 8, -28 - (i / 3 | 0) * 8.5, 4.6);       // hopper
+    g.fillStyle = "rgba(255,255,255,.65)"; g.fillRect(-4, -42, 24, 18); for (let i = 0; i < bot.load; i++) ball(3 + (i % 2) * 10, -28 - (i / 2 | 0) * 9, 4.8);       // hopper
     g.fillStyle = black; g.strokeStyle = "#000"; g.beginPath(); g.roundRect(-9, -98, 25, 30, 3); g.fill(); g.fillStyle = "#3b3e52"; for (let i = 0; i < 4; i++) g.fillRect(-5, -93 + i * 6, 17, 2.5);   // hub
     g.fillStyle = "#4dd2ff"; g.fillRect(-12, -55, 40, 3.5);                                    // LED strip
     g.fillStyle = black; path([[-20, -18], [-50, -22], [-46, -33], [-53, -42], [-44, -47], [-46, -58], [-35, -59], [-31, -71], [-21, -64], [-11, -68], [-8, -46]]); g.fill();                 // launcher plate
@@ -102,9 +115,21 @@
       g.fillStyle = "#dfe3f7"; g.fillRect(0, FLOOR, W, H - FLOOR); g.fillStyle = "#c9cff0"; for (let x = 0; x < W; x += 80) g.fillRect(x, FLOOR, 2, H);
       g.fillStyle = f.blink && performance.now() % 600 > 300 ? "#ffc629" : tone.line; g.fillRect(36, FLOOR, ZONE - 36, 7); g.fillStyle = tone.line; g.font = "600 12px Figtree, sans-serif"; g.textAlign = "left"; g.fillText("Loading zone", 38, FLOOR + 22);
       flowers.forEach(w => { g.fillStyle = "#2f9e44"; g.fillRect(w.x - 11, FLOOR - 92, 4, 92); g.fillRect(w.x + 7, FLOOR - 92, 4, 92); g.fillStyle = "#f08c00"; g.beginPath(); g.roundRect(w.x - 15, FLOOR - 100, 30, 10, 4); g.fill(); for (let i = 0; i < w.n; i++) ball(w.x, FLOOR - 9 - i * 17, 8); });
-      g.strokeStyle = "#8d94b8"; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(PX - 74, FLOOR - 3); g.lineTo(PX, PY); g.lineTo(PX + 74, FLOOR - 3); g.stroke();
-      g.save(); g.translate(PX, PY + Math.sin(shake * 30) * shake * 3); g.rotate(angle); g.strokeStyle = INK; g.lineWidth = 8; g.beginPath(); g.moveTo(-ARM, 0); g.lineTo(ARM, 0); g.stroke(); g.restore();
-      g.fillStyle = "#ffc629"; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(PX, PY, 11, 0, 7); g.fill(); g.stroke(); drawCell(-1); drawCell(1);
+      // The hive's stand: a solid A-frame tower with a crossbar and two feet
+      g.save(); g.lineJoin = "round";
+      g.fillStyle = "#c9cfec"; g.strokeStyle = "#8d94b8"; g.lineWidth = 2.5; path([[PX - 13, PY + 2], [PX + 13, PY + 2], [PX + 70, FLOOR - 6], [PX - 70, FLOOR - 6]]); g.fill(); g.stroke();
+      g.globalCompositeOperation = "destination-out"; path([[PX, PY + 34], [PX + 44, FLOOR - 26], [PX - 44, FLOOR - 26]]); g.fill(); g.globalCompositeOperation = "source-over";
+      g.strokeStyle = "#8d94b8"; path([[PX, PY + 34], [PX + 44, FLOOR - 26], [PX - 44, FLOOR - 26]]); g.stroke();
+      g.fillStyle = "#8d94b8"; g.beginPath(); g.roundRect(PX - 58, FLOOR - 74, 116, 7, 3); g.fill();                                  // crossbar
+      for (const x of [PX - 92, PX + 52]) { g.beginPath(); g.roundRect(x, FLOOR - 8, 40, 8, 3); g.fill(); }                            // feet
+      g.restore();
+      // The beam the two cells sit on, with bolt holes, and a gold hexagon pivot
+      g.save(); g.translate(PX, PY + Math.sin(shake * 30) * shake * 3); g.rotate(angle);
+      g.fillStyle = INK; g.beginPath(); g.roundRect(-ARM - 8, -7, ARM * 2 + 16, 14, 7); g.fill();
+      g.fillStyle = "#4a52c8"; for (let x = -ARM + 10; x <= ARM - 10; x += 22) { if (Math.abs(x) > 16) { g.beginPath(); g.arc(x, 0, 2.6, 0, 7); g.fill(); } }
+      g.restore();
+      hexAt(PX, PY, 15); g.fillStyle = "#ffc629"; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); g.fillStyle = INK; g.beginPath(); g.arc(PX, PY, 4, 0, 7); g.fill();
+      drawCell(-1); drawCell(1);
       // aim: a dotted arc that turns honey when you're lined up
       const c = cell(lean), dir = toward(), x1 = bot.x + dir * REACH, on = Math.abs(x1 - c.x) < 40;
       if (bot.load && f.aim) { g.setLineDash([2, 9]); g.lineWidth = 4; g.strokeStyle = on ? "#e59f00" : "rgba(18,20,79,.24)"; g.beginPath(); g.moveTo(bot.x, FLOOR - 104); g.bezierCurveTo(bot.x + dir * 26, -18, x1 - dir * 22, -6, x1, c.y - 34); g.stroke(); g.setLineDash([]); }
@@ -126,8 +151,8 @@
   const note = t => { if (say.textContent !== t) say.textContent = t; say.hidden = !t; };
   const shout = (big, small = "", hold = 1500) => { call.innerHTML = `<b>${big}</b>${small && `<span>${small}</span>`}`; call.classList.remove("on"); void call.offsetWidth; call.classList.add("on"); clearTimeout(shout.t); shout.t = setTimeout(() => call.classList.remove("on"), hold); };
 
-  const STEPS = [["grab", "Pick up pollen", "Drive over the yellow balls. The robot holds 6."], ["line", "Line up", "Follow the dotted arc. It turns gold when you’re aimed at the raised side."], ["fire", "Launch", touchy ? "On a touch screen the robot launches by itself once it’s lined up." : "Click or hold to launch. On a keyboard, hold space."], ["tip", "Tip the hive", "Five in the raised side and the whole hive swings over. Then the other side is up."]];
-  const PARTS = [["auto", "Autonomous", `Hands off. Our code drives the robot for ${AUTO} seconds and goes for two tips, like our real one. (30 seconds at a real match.)`], ["swap", "Pick up controllers", "A short pause while the drivers get ready."], ["drive", "Driver control", `${DRIVE} seconds and it’s all you. (2 minutes at a real match.)`], ["late", "Endgame", "Finish in the blue loading zone for 5 more points."]];
+  const STEPS = [["grab", "Pick up pollen", "Drive over the yellow balls. The robot holds 4 at a time, like the real game."], ["line", "Line up", "Follow the dotted arc. It turns gold when you’re aimed at the raised side."], ["fire", "Launch", touchy ? "On a touch screen the robot launches by itself once it’s lined up." : "Click or hold to launch. On a keyboard, hold space."], ["tip", "Tip the hive", "Here, five in the raised side swings the whole hive over, so it takes two trips. (The real hive tips on weight, not a set count.) Then the other side is up."]];
+  const PARTS = [["auto", "Autonomous", `Hands off. Our code drives the robot for ${AUTO} seconds and goes for two tips, like our real one. (30 seconds at a real match.)`], ["swap", "Pick up controllers", "A short pause while the drivers get ready. (8 seconds at a real match.)"], ["drive", "Driver control", `${DRIVE} seconds and it’s all you. (2 minutes at a real match.)`], ["late", "Endgame", "Finish in the blue loading zone for 5 more points."]];
   function guide() {
     const list = mode === "free" ? STEPS : PARTS, now = mode === "free" ? STEPS.find(s => !done.has(s[0]))?.[0] : phase === "drive" && left < LATE ? "late" : phase, order = list.map(s => s[0]);
     panel.innerHTML = `<p>${mode === "free" ? "No clock and no opponent. Nothing moves until you do, so drive around and get a feel for it." : "Same order as a real FTC match, just shorter. Each tip is 20 points."}</p><ol>${list.map(([k, t, d], i) => `<li class="${k === now ? "now" : mode === "free" ? done.has(k) ? "did" : "" : order.indexOf(now) > i || phase === "over" ? "did" : ""}"><b>${t}</b><span>${d}</span></li>`).join("")}</ol>${mode === "free" && done.size === 4 ? "<p><b>You’ve got it.</b> Ready for a real match?</p>" : ""}`;

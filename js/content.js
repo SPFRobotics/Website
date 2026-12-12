@@ -59,9 +59,10 @@ const ALUMNI = [
 // The picture at the top of the club page. Put the new one in images/photos/ and change the name here.
 const CLUB_PHOTO = { file: "images/photos/workbench.webp", alt: "A member assembling tubing rollers at a desk, with the robot’s CAD model on screen" };
 
-// The robot in 3D. Export the Onshape assembly as GLB, put it in the models folder and write its
-// path here, for example "models/robot.glb". The season page then shows a model people can spin.
-const ROBOT_3D = "";
+// The robot in 3D. Export the Onshape assembly as GLB, run it through tools/prepare-robot-model.mjs
+// (it stands the model upright and shrinks it), and write the result's path here. The season page
+// then walks through the robot in 3D and lets people spin it. Leave it "" to use the photos instead.
+const ROBOT_3D = "models/robot-web.glb";
 
 // Sponsors. logo = a file in images/sponsors/ (without one, the name is shown). w = logo width, 0 to 100.
 // url = where the cell takes people, ideally a page about why they help students.
@@ -79,9 +80,9 @@ const SPONSORS = [
     short: "Backing ideas in our own schools", about: "Volunteers from our own town who raise money for equipment, technology and programs in our schools." },
   { name: "DoDSTEM", logo: "dodstem.webp", w: 80, url: "https://dowstem.us/",
     short: "Finding the next generation of engineers", about: "The U.S. defense department’s STEM education program, which helps fund FIRST teams. It now goes by DoW STEM." },
-  { name: "Deegan Roofing", url: "https://www.deeganroofing.com",
+  { name: "Deegan Roofing", logo: "deegan.webp", w: 74, url: "https://www.deeganroofing.com",
     short: "Local roofers, 30+ years", about: "New Jersey roofers with more than 30 years on the job and a habit of looking after their community." },
-  { name: "Centum Technologies", url: "https://centumnow.com/",
+  { name: "Centum Technologies", logo: "centum.webp", w: 70, url: "https://centumnow.com/",
     short: "IT support from Piscataway", about: "A New Jersey company that runs IT for other businesses, so their people can get on with their work." },
 ];
 
