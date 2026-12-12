@@ -5,6 +5,4 @@
 //
 //  This file is public: anyone can read it on the website and on GitHub.
 // ============================================================================
-const JOIN_EMAILS = [
-  "raiderrobotics@spfk12.org",
-];
+const JOIN_EMAILS = ["raiderrobotics@spfk12.org"];

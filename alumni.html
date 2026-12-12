@@ -24,7 +24,28 @@
 <script src="js/pages.js" defer></script>
 </head>
 <body>
-<script src="js/shell.js"></script>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="index.html" aria-label="Raider Robotics, home"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><span>Raider Robotics</span><small>17670</small></a>
+    <button class="menu-btn" aria-expanded="false" aria-controls="nav"><span class="menu-bars" aria-hidden="true"></span>Menu</button>
+    <nav id="nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <div class="drop on">
+        <button class="drop-btn" aria-expanded="false">Team<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+        <div class="drop-menu"><a href="team.html">Competition team</a><a href="club.html">Club team</a><a href="alumni.html" aria-current="page">Alumni</a></div>
+      </div>
+      <a href="season.html">Season</a>
+      <a href="record.html">Record</a>
+      <a href="events.html">Events</a>
+      <a href="outreach.html">Outreach</a>
+      <a href="sponsors.html">Sponsors</a>
+      <a href="resources.html">Resources</a>
+      <a class="btn small" href="contact.html">Contact us</a>
+    </nav>
+  </div>
+  <div class="trail" aria-hidden="true"><i></i><b></b></div>
+</header>
 <main id="main">
 <section class="head"><div class="wrap badge"><div><h1>Once a Raider</h1><p class="lede">The people who built the team we get to be on: where they went, what they played and what still makes them laugh.</p></div><img class="knight" src="images/knight.webp" width="480" height="524" alt="The Raider knight, our school mascot"></div></section>
 <section><div class="wrap"><div class="rail-head"><div><h2>Where they are now</h2><p class="lede" id="alumni-note"></p></div><div class="rail-nav"><button type="button" aria-label="Previous"><svg viewBox="0 0 12 20"><path d="M10 2 2 10l8 8"/></svg></button><button type="button" aria-label="Next"><svg viewBox="0 0 12 20"><path d="m2 2 8 8-8 8"/></svg></button></div></div>
@@ -32,5 +53,31 @@
 <div class="ask" style="margin-top:44px"><div><h2>Were you on the team?</h2><p>Send us your years on the team, your major and university, your favorite FTC game, your funniest moment and a photo.</p></div><div class="btns"><a class="btn" data-mail="alumni" href="mailto:raiderrobotics@spfk12.org?subject=Raider%20Robotics%20alumni">Send us yours</a></div></div></div></section>
 <section class="mist"><div class="wrap"><h2>A game for every year</h2><p class="lede">FIRST invents a new challenge each September. Which ones were yours?</p><ul class="games" id="games"></ul></div></section>
 </main>
+<footer>
+  <div class="foot">
+    <div class="foot-id"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><p><b>Raider Robotics</b>FTC Team 17670<br>Scotch Plains-Fanwood High School<br>Scotch Plains, New Jersey</p></div>
+    <nav aria-label="Footer">
+      <a href="index.html">Home</a>
+      <a href="team.html">Competition team</a>
+      <a href="club.html">Club team</a>
+      <a href="alumni.html" aria-current="page">Alumni</a>
+      <a href="season.html">Season</a>
+      <a href="record.html">Record</a>
+      <a href="events.html">Events</a>
+      <a href="outreach.html">Outreach</a>
+      <a href="sponsors.html">Sponsors</a>
+      <a href="resources.html">Resources</a>
+      <a href="contact.html">Contact us</a>
+    </nav>
+    <div class="foot-do">
+      <a href="mailto:raiderrobotics@spfk12.org">raiderrobotics@spfk12.org</a>
+      <a href="https://www.instagram.com/raider_robotics17670/" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://ftcscout.org/teams/17670" target="_blank" rel="noopener">Our stats on FTC Scout</a>
+      <button class="calm-btn" type="button" hidden></button>
+    </div>
+  </div>
+</footer>
+<script src="js/markup.js"></script>
+<script src="js/shell.js"></script>
 </body>
 </html>

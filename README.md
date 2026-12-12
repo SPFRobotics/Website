@@ -4,7 +4,7 @@ The website of Raider Robotics, FTC Team 17670. Plain HTML, CSS and JavaScript: 
 
 ## See it on your computer
 
-Open `index.html`, or run `python3 -m http.server` in this folder and go to http://localhost:8000.
+Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the home page](http://127.0.0.1:8000/) or [the season page](http://127.0.0.1:8000/season.html). The interactive season modules and 3D models need HTTP and WebGL 2. The robot photos also work if WebGL fails.
 
 ## Change something
 
@@ -22,7 +22,7 @@ Open `index.html`, or run `python3 -m http.server` in this folder and go to http
 
 **Change the robot tour.** The photos are in `images/robot/` with their backgrounds removed. The words for each mechanism are at the top of `js/robot.js`.
 
-**Show the robot in 3D.** In Onshape, right-click the assembly tab, choose Export and pick GLTF in its single-file form (`.glb`). Save it as `models/robot.glb` (git ignores this file, so the big export stays on your computer), then shrink it into `models/robot-web.glb` with the steps at the top of `tools/prepare-robot-model.mjs`. `ROBOT_3D` in `js/content.js` points at `models/robot-web.glb`. The viewer is already here (`js/model-viewer.min.js`). Phones and people saving data get the photo tour instead; `PHONE_3D` in `js/robot.js` changes that. It works on the real site and at localhost, but not when you open the page straight from a file.
+**Refresh the plain HTML.** The browser reads edits to `js/content.js` immediately. After changing the menu, team contact details, roster or sponsors, run `node tools/sync-html.mjs` to update the checked-in HTML for crawlers and people with JavaScript disabled. Run `node tools/sync-html.mjs --check` to check for stale copies. The shared templates live in `js/markup.js`.
 
 **Update outreach hours.** Change the numbers in `OUTREACH` in `js/content.js`, and its `to` date. The outreach page shows `from` and `to` as "Year to date".
 
@@ -35,13 +35,37 @@ Open `index.html`, or run `python3 -m http.server` in this folder and go to http
 | File | What it does |
 | --- | --- |
 | `js/home.js` | The home page: the comb inside the title, the hive behind the team and the "We're a hive" hexagon |
-| `js/robot.js` | The robot tour on the season page. Each mechanism is one entry in `STEPS`: its name, words, photo and outline |
+| `js/season.js` | Connects the season modules to the content settings and loads each scene when it approaches the screen. |
+| `js/robot.js` | Tour copy, scroll position, playback and part selection. Keep the view order aligned with `robot-viewer.js` and `robot-photos.js`. |
+| `js/cad.js` | The shared CAD loader, axle positions and illustrated ball path. Both scenes import one local version of Three.js. |
 | `js/comb.js` | Honeycomb in page headers and beside the events |
 | `js/bees.js` | Every bee. `MAX` near the top limits how many fly at once |
-| `js/hive.js` | The game. `AUTO`, `DRIVE` and `LATE` near the top set the length of each part of a match |
+| `js/match.js` | Scripted match times, placements, captions and six blue hive tips. |
+| `js/replay.js` | Replay controls and score display. |
+| `js/field.js` | Ball motion, robot motion and sideline camera. The field and people live in `arena.js` and `players.js`. |
 | `js/record.js` | The record page: match replay, world rank and trophy case |
 
-Everything stops for people whose device asks for less motion, or who press "Calm the bees" in the footer.
+Reduced motion and “Calm the bees” disable the scroll-driven tour and automatic camera movement. Visitors can still use the sliders, part buttons and explicit playback controls.
+
+## Updating the season CAD
+
+The two models come from one Onshape assembly. The replay uses a lower detail export for the wide shot. The tour shows a more detailed cutaway. The motion is illustrative and the match is scripted. The tally counts only 17670’s hive tips.
+
+On phones the interactive tour is enabled by default. Set `PHONE_3D` in `js/robot.js` to false for a photo-only tour on narrow screens. Browsers reporting Save-Data or a 2G connection automatically use the photos.
+
+In Onshape, right-click the assembly tab, choose Export and select the single-file GLTF format. Save it as `models/robot.glb`. Git ignores the raw export so it stays on your computer. The following commands require Node 22.12 or newer. Only model processing needs the npm packages.
+
+```sh
+npm install --no-save --package-lock=false @gltf-transform/core@4.5.1 @gltf-transform/extensions@4.5.1 @gltf-transform/functions@4.5.1 meshoptimizer@^1.3
+node tools/prepare-robot-model.mjs models/robot.glb models/robot-web.glb
+node tools/rig-robot.mjs models/robot-web.glb models/robot-field.glb 0.006
+node tools/rig-robot.mjs models/robot-web.glb models/robot-tour.glb 0.0017
+node tools/check-season.mjs
+```
+
+The check also works directly on the included files with no npm packages installed. It verifies the timeline, robot clearance, ball paths and named moving parts. For a different design, update the part selection in `tools/rig-robot.mjs`, the axes and ball positions in `js/cad.js`, and the viewpoints in `js/robot-viewer.js`. The CAD uses metres and the match uses inches.
+
+The local Three.js r169 add-ons use relative imports to `js/vendor/three.module.min.js`. Keep these versions together if upgrading. The decoder comes from meshoptimizer 1.3 with an ES module export. Run `npx prettier@3.5.3 --check "js/*.js" css/season.css` to check formatting. Vendor files, generated match data and SVG path data are excluded.
 
 ## FTC Scout numbers
 

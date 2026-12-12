@@ -1,11 +1,11 @@
-// Turns the Onshape GLB export into the small, upright model the season page uses.
+// Turns the Onshape GLB into the upright input for tools/rig-robot.mjs.
 //
 //   npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer@^1.3
 //   node tools/prepare-robot-model.mjs models/robot.glb models/robot-web.glb
 //
-// models/robot.glb (the raw export) stays on your computer: .gitignore keeps it out of git. Only
-// robot-web.glb goes on the site. If you update meshoptimizer, copy its meshopt_decoder.cjs over
-// js/vendor/meshopt_decoder.js so the site can still read the model.
+// Git ignores the raw models/robot.glb export. The rigging step turns robot-web.glb
+// into the field and tour models. When upgrading meshoptimizer, use the ES module
+// decoder in js/vendor/meshopt_decoder.js so the loader can import MeshoptDecoder.
 //
 // What it does, and why:
 //   - drops loose parts that sit far away from the robot (the export had a stray plate), so the
@@ -17,10 +17,9 @@
 //     face its own corners, so it has to be allowed across those seams ("Permissive") or it stalls;
 //     "Prune" drops bits smaller than you could see, like tiny screws
 //   - stands it upright (Onshape is Z-up, the web is Y-up), centres it, puts its wheels on y = 0
-//   - names the top node "Robot": js/robot.js looks for it to light up one mechanism at a time
+//   - groups the upright export under a single node named "Robot"
 //
-// If the robot changes a lot, the camera spots and highlight boxes in js/robot.js (the `at` on each
-// step) may need moving too. They are in metres: x is left/right, y is up, z is toward the front.
+// See README for grouping the moving parts and exporting the field and tour models.
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { uninstance, join, prune, dedup, meshopt, getBounds, weld, dequantize, compactPrimitive } from "@gltf-transform/functions";
