@@ -1,5 +1,15 @@
 import * as T from "./vendor/three.module.min.js";
-import { loadRobot, gamePiece, piecePosition, studio, radii, launchers, exitDirection } from "./cad.js";
+import {
+  loadRobot,
+  gamePiece,
+  piecePosition,
+  studio,
+  radii,
+  launchers,
+  exitDirection,
+  FEED,
+  rampPoint,
+} from "./cad.js";
 import { createFx } from "./tour-fx.js";
 
 const wheels = ["wheelFrontLeft", "wheelRearLeft", "wheelFrontRight", "wheelRearRight"];
@@ -8,8 +18,15 @@ export const shots = {
   full: [34, 17, 1.3, [0, 0.17, 0.02], []],
   wedges: [24, 40, 0.92, [0.07, 0.06, 0.22], ["wedges", "roller", "tubing", "intake"]],
   intake: [58, 7, 0.6, [0.035, 0.1, 0.16], ["roller", "tubing", "intake", "wedges"]],
-  transfer: [80, 16, 0.76, [0.074, 0.18, -0.005], ["liftHigh", "liftLow", "liftFront", "transfer"]],
-  launcher: [-72, 18, 0.95, [-0.03, 0.23, -0.118], ["launcher", "flyA", "flyB"]],
+  transfer: [62, 52, 0.82, [0.05, 0.13, -0.07], ["liftHigh", "liftLow", "liftFront", "transfer"]],
+  launcher: [
+    -60,
+    30,
+    0.95,
+    [-0.01, 0.17, -0.118],
+    ["launcher", "flyA", "flyB", "gatePollen", "gateNectar"],
+  ],
+  flower: [28, 16, 0.95, [0, 0.3, 0.13], ["flower"]],
   camera: [-65, 26, 0.45, [0, 0.36, -0.086], ["vision"]],
   hubs: [93, 15, 0.8, [0.145, 0.27, -0.061], ["electronics"]],
   drive: [-62, 12, 1.05, [-0.12, 0.07, -0.04], wheels],
@@ -28,33 +45,54 @@ const chapterOf = {
   flyA: "launcher",
   flyB: "launcher",
   launcher: "launcher",
+  gatePollen: "launcher",
+  gateNectar: "launcher",
+  flower: "flower",
   vision: "camera",
   electronics: "hubs",
 };
 for (const w of wheels) chapterOf[w] = "drive";
 
-// One trip through the robot: seconds against position on the path.
+// One trip through the robot: seconds against position on the path. The
+// path has one control point per step (see cad.js), so step n is at
+// u = FEED * n / 10. The ball waits at its gate (step 9) until it opens.
+const step = (n) => (FEED * n) / 10;
 const route = [
   [0, 0],
-  [0.75, 0.11],
-  [1.2, 0.24],
-  [1.65, 0.4],
-  [2.35, 0.62],
-  [2.7, 0.73],
-  [2.88, 1],
+  [0.45, step(1)],
+  [0.8, step(2)],
+  [1.1, step(3)],
+  [1.35, step(4)],
+  [1.75, step(5)],
+  [2.05, step(6)],
+  [2.3, step(7)],
+  [2.5, step(8)],
+  [2.7, step(9)],
+  [3.35, step(9)],
+  [3.6, step(10)],
+  [3.8, 1],
 ];
-const RELEASE = 2.88,
+const RELEASE = 3.8,
   TRIP = RELEASE + 1.05;
+// How far each gate is open, from the time on its ball's trip.
+function gateOpen(time) {
+  const ease = (t) => t * t * (3 - 2 * t);
+  if (time < 3.05 || time > 3.95) return 0;
+  if (time < 3.3) return ease((time - 3.05) / 0.25);
+  if (time > 3.7) return ease((3.95 - time) / 0.25);
+  return 1;
+}
 // Each chapter replays the part of the trip it explains, on a loop. The
 // whole robot shows a pollen and a nectar together; close-ups take turns,
 // pollen first. Everything runs a little slower than life.
 const SPEED = 0.7;
 const loops = {
-  full: { from: 0, to: TRIP, period: 5, together: true },
+  full: { from: 0, to: TRIP, period: 5.4, together: true },
   wedges: { wedge: true, from: 0, to: 1.95, period: 2.6 },
-  intake: { from: 0, to: 1.6, period: 2.2 },
-  transfer: { from: 1.05, to: 2.55, period: 2.1 },
-  launcher: { from: 2.15, to: TRIP, period: 2.4 },
+  intake: { from: 0, to: 1.5, period: 2.1 },
+  transfer: { from: 1.2, to: 2.75, period: 2.2 },
+  launcher: { from: 2.45, to: TRIP, period: 2.8 },
+  flower: { flower: true, period: 4.2 },
 };
 const kinds = ["pollen", "nectar"];
 // Monotone cubic through the route keys, so the ball speeds up and slows
@@ -108,6 +146,39 @@ function released(kind, seconds) {
 function tripPosition(kind, time) {
   return time <= RELEASE ? piecePosition(along(time), kind) : released(kind, time - RELEASE);
 }
+// The flower chapter: the ramp lowers, a ball drops from the flower onto
+// it, rolls down into the robot, and the ramp folds back up.
+const FLOWER = {
+  lower: 0.7,
+  fall: [0.8, 1.3],
+  roll: [1.3, 1.75],
+  drop: [1.75, 2.25],
+  raise: [2.9, 3.6],
+};
+const rampFront = (kind) => rampPoint(0.85, kind),
+  rampBack = (kind) => rampPoint(0.02, kind);
+function flowerBall(kind, t) {
+  const k = ([a, b]) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  if (t < FLOWER.fall[0] || t > FLOWER.drop[1]) return null;
+  if (t < FLOWER.fall[1]) {
+    const f = k(FLOWER.fall),
+      p = rampFront(kind);
+    return p.setY(p.y + 0.26 * (1 - f * f));
+  }
+  if (t < FLOWER.roll[1]) return rampFront(kind).lerp(rampBack(kind), k(FLOWER.roll) ** 1.6);
+  const f = k(FLOWER.drop),
+    from = rampBack(kind),
+    to = piecePosition(step(4), kind);
+  const p = from.clone().lerp(to, f);
+  p.y = from.y + (to.y - from.y) * f * f;
+  return p;
+}
+function rampAt(t) {
+  const ease = (x) => x * x * (3 - 2 * x);
+  if (t < FLOWER.lower) return ease(t / FLOWER.lower);
+  if (t < FLOWER.raise[0]) return 1;
+  return 1 - ease(Math.min(1, (t - FLOWER.raise[0]) / (FLOWER.raise[1] - FLOWER.raise[0])));
+}
 
 function floor() {
   const group = new T.Group();
@@ -158,6 +229,7 @@ function floor() {
 function ball(kind) {
   const mesh = gamePiece(kind, true);
   mesh.castShadow = true;
+  mesh.material.transparent = true;
   // Where the ball is hidden by the robot, draw a tinted silhouette instead.
   const ghost = new T.Mesh(
     mesh.geometry,
@@ -252,6 +324,8 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     lastTouch = -1e9,
     pull = 1;
   const mech = { intake: 0, lift: 0, fly: 0, wheels: [0, 0, 0, 0] };
+  let ramp = 0,
+    rampLevel = 0;
   const target = new T.Vector3(...shots.full[3]),
     desired = target.clone();
   let [theta, phi, radius] = shots.full;
@@ -289,18 +363,45 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     mesh.position.copy(position);
   }
   function surfaceAt(u, kind, position) {
-    if (u < 0.3) return contact.set(0, 1, 0);
-    if (u < 0.73) return contact.set(0, 0, 1);
+    // Everything before the launcher rolls on a floor.
+    if (u < FEED) return contact.set(0, 1, 0);
     const l = launchers[kind];
     return contact.set(l.x - position.x, l.y - position.y, 0).normalize();
   }
   const wedgeCurves = { pollen: wedgePath("pollen"), nectar: wedgePath("nectar") };
+  // A ball keeps its round shape: it fades rather than shrinks.
+  function show(mesh, fade) {
+    mesh.visible = fade > 0.02;
+    mesh.userData.fade = fade;
+    mesh.material.opacity = fade;
+    mesh.children[0].material.opacity = 0.55 * fade;
+  }
   function hide(mesh) {
     mesh.visible = false;
     mesh.userData.last = mesh.userData.time = null;
   }
+  const open = { pollen: 0, nectar: 0 };
   function placeBalls() {
     const loop = loops[chapter];
+    open.pollen = open.nectar = 0;
+    if (loop?.flower) {
+      // One ball per cycle, pollen then nectar. Calm: lowered, ball on it.
+      const cycle = calm() ? 0 : Math.floor(chapterTime / loop.period);
+      const t = calm() ? FLOWER.roll[0] + 0.2 : chapterTime % loop.period;
+      ramp = rampAt(t);
+      for (const kind of kinds) {
+        const mesh = balls[kind],
+          position = kind === kinds[cycle % 2] ? flowerBall(kind, t) : null;
+        if (!position) {
+          hide(mesh);
+          continue;
+        }
+        show(mesh, 1);
+        roll(mesh, kind, position, contact.set(0, 1, 0));
+      }
+      return;
+    }
+    ramp = 0;
     for (const kind of kinds) {
       const mesh = balls[kind];
       if (!loop) {
@@ -324,7 +425,8 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
       }
       let position,
         u = 0;
-      const scale = Math.min(1, local / 0.18, (span - local) / 0.18 + (loop.to >= TRIP ? 1 : 0));
+      // Fade in and out at the ends of the loop; the ball keeps its size.
+      const fade = Math.min(1, local / 0.18, (span - local) / 0.18 + (loop.to >= TRIP ? 1 : 0));
       if (loop.wedge) {
         if (local < 1.15) position = wedgeCurves[kind].getPointAt(local / 1.15);
         else {
@@ -335,6 +437,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
         const time = loop.from + local;
         u = time <= RELEASE ? along(time) : 1.1;
         position = tripPosition(kind, time);
+        open[kind] = calm() ? 0 : gateOpen(time);
         // The moment a ball leaves its flywheel: flash and a small jolt.
         const before = mesh.userData.time;
         mesh.userData.time = time;
@@ -343,8 +446,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
           kick = 1;
         }
       }
-      mesh.visible = scale > 0.02;
-      mesh.scale.setScalar(Math.max(0.02, scale));
+      show(mesh, fade);
       roll(mesh, kind, position, surfaceAt(u, kind, position));
     }
   }
@@ -369,15 +471,21 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     mech.wheels[2] -= w;
     robot.drive(mech);
     placeBalls();
+    // The ramp's two servos ease it toward the wanted angle.
+    rampLevel = still ? ramp : rampLevel + (ramp - rampLevel) * (1 - Math.exp(-dt * 10));
+    robot.setRamp(rampLevel);
+    robot.setGates(open);
     const spheres = [];
     for (const kind of kinds) {
       const mesh = balls[kind];
-      if (mesh.visible)
+      // The ball dropped from the ramp passes over the intake: keep the
+      // tubes from reaching for it.
+      if (mesh.visible && chapter !== "flower")
         spheres.push({
           x: mesh.position.x,
           y: mesh.position.y,
           z: mesh.position.z,
-          r: radii[kind] * mesh.scale.x,
+          r: radii[kind],
         });
     }
     robot.flex(spheres, dt);

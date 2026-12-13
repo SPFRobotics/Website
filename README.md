@@ -37,7 +37,7 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 | `js/home.js` | The home page: the comb inside the title, the hive behind the team and the "We're a hive" hexagon |
 | `js/season.js` | Connects the season modules to the content settings and loads each scene when it approaches the screen. |
 | `js/robot.js` | The scroll story: tour copy and which chapter is in view. Keep the chapter order aligned with `robot-viewer.js` and `robot-photos.js`. |
-| `js/robot-viewer.js` | The tour's 3D stage: camera shots, the looping pollen and nectar through the robot (each to its own launcher), the bending intake tubing and drag, zoom and hover. |
+| `js/robot-viewer.js` | The tour's 3D stage: camera shots, the looping pollen and nectar through the robot (sorted by the bar in the transfer, waiting at their gates, then each to its own launcher), the flower ramp, the bending intake tubing and drag, zoom and hover. |
 | `js/tour-fx.js` | Tour atmosphere: drifting pollen, ball trails, launch flashes, the scan that builds the robot on first view and the part labels for each chapter (`notes`). |
 | `js/cad.js` | The shared CAD loader, materials, axle positions and the ball path through the robot. Both scenes import one local version of Three.js. |
 | `js/comb.js` | Honeycomb in page headers and beside the events |

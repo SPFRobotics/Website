@@ -514,6 +514,9 @@
 .stage[data-chapter="launcher"] {
   --glow: #ff9a1f;
 }
+.stage[data-chapter="flower"] {
+  --glow: #c58bff;
+}
 .stage[data-chapter="camera"] {
   --glow: #2fd27c;
 }

@@ -2,7 +2,7 @@
 // the balls, a flash at each launch, a scan line that builds the robot when
 // it first comes into view, and part labels pinned to the model.
 import * as T from "./vendor/three.module.min.js";
-import { exitDirection, launchers, radii } from "./cad.js";
+import { exitDirection, launchers, radii, sortingBar } from "./cad.js";
 
 const honey = new T.Color("#ffc629"),
   sky = new T.Color("#8fb6ff");
@@ -144,13 +144,15 @@ const notes = {
     ["tubing", "Surgical tubing"],
   ],
   transfer: [
-    ["liftFront", "Tubing paddles"],
-    ["liftHigh", "Lift"],
+    ["liftLow", "Tubing rollers"],
+    ["#bar", "Sorting bar"],
   ],
   launcher: [
-    ["@pollen", "Pollen flywheel"],
+    ["gateNectar", "Nectar gate"],
+    ["gatePollen", "Pollen gate"],
     ["@nectar", "Nectar flywheel"],
   ],
+  flower: [["flower", "Flower ramp"]],
   camera: [["vision", "Limelight camera"]],
   hubs: [["electronics", "Control and Expansion Hubs"]],
   drive: [["wheelFrontLeft", "Mecanum wheel"]],
@@ -216,6 +218,8 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
     boxes.get(name).expandByObject(mesh);
   }
   function anchor(name) {
+    if (name === "#bar")
+      return new T.Vector3(...sortingBar.from).lerp(new T.Vector3(...sortingBar.to), 0.45);
     if (name[0] === "@") {
       const l = launchers[name.slice(1)];
       return new T.Vector3(l.x, l.y, l.z);
@@ -264,6 +268,7 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
     middle.copy(target).project(cam);
     const mx = (middle.x * 0.5 + 0.5) * width,
       my = (-middle.y * 0.5 + 0.5) * height;
+    const taken = [];
     for (const l of labels) {
       world.copy(l.point).add(robot.model.position);
       screen.copy(world).project(cam);
@@ -283,19 +288,29 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
       const [ux, uy] = l.dir;
       const n = Math.hypot(ux, uy) || 1,
         reach = Math.min(110, width * 0.11);
-      const ex = (ux / n) * reach,
-        ey = (uy / n) * reach;
-      l.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      l.el.style.setProperty("--len", Math.hypot(ex, ey).toFixed(1) + "px");
-      l.el.style.setProperty("--angle", Math.atan2(ey, ex).toFixed(3) + "rad");
-      l.el.style.setProperty("--ex", ex.toFixed(1) + "px");
-      l.el.style.setProperty("--ey", ey.toFixed(1) + "px");
+      const ex = (ux / n) * reach;
+      let ey = (uy / n) * reach;
       // Keep the name on the stage: flip it to the other side of its
       // leader when it would run off the edge.
       const tag = (l.tag ??= l.el.querySelector("b").offsetWidth || 150) + 10;
       let left = ex < 0;
       if (!left && x + ex + tag > width - 16) left = true;
       else if (left && x + ex - tag < 16) left = false;
+      // Lift a name clear of any placed before it.
+      const from = x + ex + (left ? -tag : 0);
+      for (let tries = 0; tries < 4; tries++) {
+        const hit = taken.find(
+          (b) => Math.abs(b.y - (y + ey)) < 34 && from < b.x + b.w && b.x < from + tag,
+        );
+        if (!hit) break;
+        ey = hit.y - 36 - y;
+      }
+      taken.push({ x: from, y: y + ey, w: tag });
+      l.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      l.el.style.setProperty("--len", Math.hypot(ex, ey).toFixed(1) + "px");
+      l.el.style.setProperty("--angle", Math.atan2(ey, ex).toFixed(3) + "rad");
+      l.el.style.setProperty("--ex", ex.toFixed(1) + "px");
+      l.el.style.setProperty("--ey", ey.toFixed(1) + "px");
       l.el.classList.toggle("left", left);
       l.el.hidden = screen.z > 1 || x < 0 || y < 0 || x > width || y > height;
     }
@@ -361,8 +376,11 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
           const h = history[i],
             f = 1 - i / LENGTH;
           if (h) pos.set([h.x, h.y, h.z], i * 3);
-          size[i] = h ? radii[kind] * 2.3 * f * mesh.scale.x : 0;
-          alpha[i] = h ? f * f * 0.55 : 0;
+          // A thin streak that starts behind the ball, so the ball's own
+          // outline stays round.
+          const clear = h && h.distanceTo(mesh.position) > radii[kind] * 1.1;
+          size[i] = clear ? radii[kind] * 0.75 * f : 0;
+          alpha[i] = clear ? f * 0.5 * (mesh.userData.fade ?? 1) : 0;
         }
         g.attributes.position.needsUpdate =
           g.attributes.size.needsUpdate =

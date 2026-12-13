@@ -411,6 +411,124 @@ function limelight() {
   return group;
 }
 
+// The flower ramp: a plate across the top front, hinged along its lower
+// front edge. Folded, it stands up and back as in the export; lowered, it
+// swings forward and down until it slopes gently back into the robot, so
+// balls dropped from a flower roll in. Measured from the export.
+const ramp = {
+  center: new T.Vector3(-0.0056, 0.3678, 0.1468),
+  axes: [
+    [new T.Vector3(1, 0, 0), 0.158],
+    [new T.Vector3(0, 0.564, 0.826), 0.025],
+    [new T.Vector3(-0.008, -0.826, 0.564), 0.044],
+  ],
+  axle: new T.Vector3(0, 0.3414, 0.1648),
+  length: 0.072,
+  // The plate leaves the hinge at 124 degrees (up and back) when folded.
+  folded: Math.atan2(0.826, -0.564),
+  lowered: 1.73,
+};
+// A point on the lowered ramp's top face: s from 0 at the hinge to 1 at the
+// free end, lifted by the ball's radius.
+export function rampPoint(s, kind) {
+  const a = ramp.folded - ramp.lowered,
+    lift = radii[kind] + 0.003;
+  return new T.Vector3(
+    0,
+    ramp.axle.y + Math.sin(a) * ramp.length * s + Math.cos(a) * lift,
+    ramp.axle.z + Math.cos(a) * ramp.length * s - Math.sin(a) * lift,
+  );
+}
+// Move the ramp's triangles out of the frame onto their own axle. Whole
+// connected pieces only, so the side arms it sits between stay put.
+function splitRamp(model) {
+  const frame = model.getObjectByName("frame");
+  if (!frame) return null;
+  model.updateMatrixWorld(true);
+  const part = new T.Group(),
+    axle = new T.Group();
+  part.name = "flower";
+  axle.position.copy(ramp.axle);
+  part.add(axle);
+  model.add(part);
+  axle.updateMatrixWorld(true);
+  const d = new T.Vector3();
+  const inside = (p) => ramp.axes.every(([a, e]) => Math.abs(d.subVectors(p, ramp.center).dot(a)) < e);
+  frame.traverse((m) => {
+    if (!m.isMesh || !m.geometry.index) return;
+    const g = m.geometry,
+      pos = g.attributes.position,
+      index = g.index.array;
+    const world = [],
+      ids = new Map(),
+      id = [];
+    for (let i = 0; i < pos.count; i++) {
+      const p = new T.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      world.push(p);
+      const k = Math.round(p.x * 20000) + "," + Math.round(p.y * 20000) + "," + Math.round(p.z * 20000);
+      if (!ids.has(k)) ids.set(k, ids.size);
+      id.push(ids.get(k));
+    }
+    const parent = Int32Array.from({ length: ids.size }, (_, i) => i);
+    const find = (i) => {
+      while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+      return i;
+    };
+    for (let i = 0; i < index.length; i += 3) {
+      const a = find(id[index[i]]);
+      parent[find(id[index[i + 1]])] = a;
+      parent[find(id[index[i + 2]])] = a;
+    }
+    const whole = new Map();
+    for (let i = 0; i < pos.count; i++) {
+      const c = find(id[i]);
+      whole.set(c, (whole.get(c) ?? true) && inside(world[i]));
+    }
+    const keep = [],
+      moved = [];
+    for (let i = 0; i < index.length; i += 3)
+      (whole.get(find(id[index[i]])) ? moved : keep).push(index[i], index[i + 1], index[i + 2]);
+    if (!moved.length) return;
+    g.setIndex(keep);
+    const piece = new T.BufferGeometry();
+    for (const [name, attribute] of Object.entries(g.attributes)) piece.setAttribute(name, attribute);
+    piece.setIndex(moved);
+    const mesh = new T.Mesh(piece, m.material);
+    mesh.applyMatrix4(m.matrixWorld);
+    axle.attach(mesh);
+  });
+  return axle;
+}
+// The two gates: thin flaps hanging across each lane, hinged at the top.
+// They swing up toward the flywheel to let a ball through.
+function addGates(model) {
+  const out = {};
+  for (const kind of ["pollen", "nectar"]) {
+    const { x, z, top } = gates[kind],
+      height = top - transferFloor - 0.008,
+      width = z[1] - z[0];
+    const part = new T.Group(),
+      hinge = new T.Group();
+    part.name = kind === "pollen" ? "gatePollen" : "gateNectar";
+    hinge.position.set(x, top, (z[0] + z[1]) / 2);
+    const flap = new T.Mesh(
+      new T.BoxGeometry(0.004, height, width),
+      new T.MeshStandardMaterial({
+        color: kind === "pollen" ? "#f0c02c" : "#2d63e6",
+        roughness: 0.45,
+        metalness: 0.1,
+      }),
+    );
+    flap.position.y = -height / 2;
+    flap.userData.own = true;
+    hinge.add(flap);
+    part.add(hinge);
+    model.add(part);
+    out[kind] = hinge;
+  }
+  return out;
+}
+
 // options.flex draws bending tubes instead of the rigid CAD tubing.
 // options.marks paints the flywheels. options.plate sets the side plates.
 // options.colors replaces part colours, e.g. { wedges: "#d8333b" }.
@@ -423,6 +541,10 @@ export async function loadRobot(url, options = {}) {
     parts = new Map(),
     surfaces = [],
     pickable = [];
+  // The tour folds the ramp and opens the gates, so they become their own
+  // parts before the loop below picks up every part.
+  const rampAxle = flex ? splitRamp(model) : null,
+    gateHinges = flex ? addGates(model) : {};
   // Keep moving parts attached to their own real axles. Re-parenting is
   // done before scaling the match model into field units.
   for (const part of [...model.children]) {
@@ -568,6 +690,15 @@ export async function loadRobot(url, options = {}) {
       hovered = names;
       paint(0);
     },
+    // 0 = folded as in the CAD, 1 = lowered to catch from a flower.
+    setRamp(t) {
+      if (rampAxle) rampAxle.rotation.x = ramp.lowered * t;
+    },
+    // 0 = closed, 1 = open, for each launcher's gate.
+    setGates({ pollen = 0, nectar = 0 }) {
+      if (gateHinges.pollen) gateHinges.pollen.rotation.z = -1.25 * pollen;
+      if (gateHinges.nectar) gateHinges.nectar.rotation.z = -1.25 * nectar;
+    },
     // Bend the tubes against balls ({x, y, z, r} in metres) and the floor.
     flex(spheres, dt) {
       tubing?.update(intakeAngle, spheres, dt);
@@ -576,63 +707,96 @@ export async function loadRobot(url, options = {}) {
 }
 
 export const radii = { pollen: 0.0356, nectar: 0.0457 };
-// The two measured launchers: flywheel axle and wheel radius. Pollen goes
-// to the wheel in the middle of the robot (flyA), alliance nectar to the
-// wider wheel at the back (flyB). Each ball is squeezed a few millimetres
-// against the curved hood as it wraps around its wheel.
+// The two measured launchers: flywheel axle and wheel radius. A diagonal
+// bar across the transfer sorts the balls by size: nectar is too tall to
+// pass under it and slides along it to the middle wheel (flyA); pollen rolls
+// underneath to the wheel at the back (flyB). Both wheels sit at the height
+// that leaves each ball on the transfer floor, so the balls stay on one level
+// from the transfer to the launch. Each ball passes under its wheel
+// (undershooter), squeezed a few millimetres, and leaves with front spin.
 export const launchers = {
-  pollen: { x: -0.0278, y: 0.2114, z: -0.071, r: 0.048 },
-  nectar: { x: -0.028, y: 0.1929, z: -0.164, r: 0.048 },
+  nectar: { x: -0.0278, y: 0.2114, z: -0.071, r: 0.048 },
+  pollen: { x: -0.028, y: 0.1929, z: -0.164, r: 0.048 },
 };
 export const flywheel = launchers.pollen;
 export const squeeze = 0.004;
+// The transfer floor, and the sorting bar from the right side of the
+// transfer back toward the middle wheel.
+export const transferFloor = 0.077;
+export const sortingBar = { from: [0.141, 0.155, -0.059], to: [-0.021, 0.155, -0.123] };
+// Gates in front of the launchers: x, and the span of the lane in z.
+export const gates = {
+  nectar: { x: 0.012, z: [-0.116, -0.03], top: 0.178 },
+  pollen: { x: 0.03, z: [-0.198, -0.13], top: 0.166 },
+};
 const vector = (x, y, z) => new T.Vector3(x, y, z);
-// Both pieces share the intake and the lift, then split at the top.
-const shared = [
-  vector(0.056, 0.036, 0.34),
-  vector(0.056, 0.036, 0.2),
-  vector(0.063, 0.043, 0.135),
-  vector(0.085, 0.05, 0.062),
-  vector(0.086, 0.089, 0.005),
-  vector(0.086, 0.162, -0.021),
-  vector(0.086, 0.237, -0.021),
-];
 const under = (kind) => {
   const l = launchers[kind];
   return vector(l.x, l.y - l.r - radii[kind] + squeeze, l.z);
 };
-const feeds = {
-  pollen: new T.CatmullRomCurve3([
-    ...shared,
-    vector(0.076, 0.295, -0.045),
-    vector(0.064, 0.286, -0.071),
-    vector(0.056, 0.213, -0.071),
-    vector(0.035, 0.158, -0.071),
-    under("pollen"),
-  ]),
-  nectar: new T.CatmullRomCurve3([
-    ...shared,
-    vector(0.08, 0.292, -0.06),
-    vector(0.07, 0.286, -0.12),
-    vector(0.058, 0.215, -0.164),
-    vector(0.035, 0.145, -0.164),
-    under("nectar"),
-  ]),
-};
+// Where a ball touching the front of the sorting bar has its centre, at x.
+function alongBar(x, kind) {
+  const [x0, , z0] = sortingBar.from,
+    [x1, , z1] = sortingBar.to;
+  const dx = x1 - x0,
+    dz = z1 - z0,
+    length = Math.hypot(dx, dz);
+  const z = z0 + ((x - x0) / dx) * dz,
+    r = radii[kind];
+  // Step out from the bar along its normal on the front side.
+  return [x + (dz / length) * r, z - (dx / length) * r];
+}
+// One control point per step, the same steps for both balls:
+// 0-1 rolling in, 2 under the intake hub, 3 up the intake, 4-5 the transfer,
+// 6 at the bar, 7-8 into its own lane, 9 waiting at the gate, 10 under the
+// flywheel.
+function feed(kind) {
+  const r = radii[kind],
+    level = transferFloor + r,
+    l = launchers[kind],
+    wait = gates[kind].x + r + 0.004;
+  const start = kind === "pollen" ? -0.05 : 0.025;
+  const points = [
+    vector(start, r, 0.34),
+    vector(start + 0.01, r, 0.24),
+    vector(start + 0.045, r + 0.006, 0.165),
+    vector(0.078, (r + level) / 2 + 0.004, 0.1),
+    vector(0.086, level, 0.04),
+    vector(0.086, level, -0.008),
+  ];
+  if (kind === "nectar") {
+    // Too tall for the bar: it stops against it and slides along it.
+    const [ax, az] = alongBar(0.1, kind),
+      [bx, bz] = alongBar(0.07, kind);
+    points.push(
+      vector(ax, level, az),
+      vector(bx, level, bz),
+      vector(wait + 0.008, level, (bz + l.z) / 2),
+    );
+  } else {
+    // Short enough to roll under the bar, then turns into the back lane.
+    points.push(
+      vector(0.086, level, -0.1),
+      vector(0.084, level, -0.148),
+      vector(wait + 0.012, level, l.z + 0.002),
+    );
+  }
+  points.push(vector(wait, level, l.z), under(kind));
+  return new T.CatmullRomCurve3(points, false, "centripetal");
+}
+const feeds = { pollen: feed("pollen"), nectar: feed("nectar") };
+// The share of the path spent getting to the flywheel; the rest is the wrap.
+export const FEED = 0.8;
 
 // The path through the opaque CAD is illustrative. The same release point
 // is used to start the match trajectory, so the ball never jumps at handoff.
+// Control points are spaced evenly in u, so u = FEED * step / 10.
 export function piecePosition(u, kind) {
   const r = radii[kind],
     l = launchers[kind];
-  if (u < 0.73) {
-    const p = feeds[kind].getPointAt(Math.max(0, u / 0.73));
-    // The bigger nectar rolls on the floor too, then joins its own route.
-    p.y += (r - radii.pollen) * Math.max(0, 1 - u / 0.3);
-    return p;
-  }
+  if (u < FEED) return feeds[kind].getPoint(Math.max(0, u / FEED));
   const radius = l.r + r - squeeze;
-  const angle = Math.PI * (1.5 - 0.58 * Math.min(1, (u - 0.73) / 0.27));
+  const angle = Math.PI * (1.5 - 0.58 * Math.min(1, (u - FEED) / (1 - FEED)));
   return vector(l.x + radius * Math.cos(angle), l.y + radius * Math.sin(angle), l.z);
 }
 // Direction of travel as the ball leaves the launcher (robot coordinates).
