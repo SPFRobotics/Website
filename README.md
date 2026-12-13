@@ -36,22 +36,28 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 | --- | --- |
 | `js/home.js` | The home page: the comb inside the title, the hive behind the team and the "We're a hive" hexagon |
 | `js/season.js` | Connects the season modules to the content settings and loads each scene when it approaches the screen. |
-| `js/robot.js` | Tour copy, scroll position, playback and part selection. Keep the view order aligned with `robot-viewer.js` and `robot-photos.js`. |
-| `js/cad.js` | The shared CAD loader, axle positions and illustrated ball path. Both scenes import one local version of Three.js. |
+| `js/robot.js` | The scroll story: tour copy and which chapter is in view. Keep the chapter order aligned with `robot-viewer.js` and `robot-photos.js`. |
+| `js/robot-viewer.js` | The tour's 3D stage: camera shots, the looping pollen and nectar through the robot (each to its own launcher), the bending intake tubing and drag, zoom and hover. |
+| `js/tour-fx.js` | Tour atmosphere: drifting pollen, ball trails, launch flashes, the scan that builds the robot on first view and the part labels for each chapter (`notes`). |
+| `js/cad.js` | The shared CAD loader, materials, axle positions and the ball path through the robot. Both scenes import one local version of Three.js. |
 | `js/comb.js` | Honeycomb in page headers and beside the events |
 | `js/bees.js` | Every bee. `MAX` near the top limits how many fly at once |
-| `js/match.js` | Scripted match times, placements, captions and six blue hive tips. |
-| `js/replay.js` | Replay controls and score display. |
-| `js/field.js` | Ball motion, robot motion and sideline camera. The field and people live in `arena.js` and `players.js`. |
+| `js/match-sim.js` | The match itself: a physics simulation of all four robots, every game piece, both hives and the human players, with each robot's plan. It records the whole match once. |
+| `js/match-worker.js` | Runs the simulation off the main thread and streams the recording to the page. |
+| `js/match-story.js` | Commentary, the play-by-play feed, jump points and the guided pace, all worked out from the recorded events. |
+| `js/replay.js` | Replay controls, score bug and captions. |
+| `js/field.js` | Plays the recording back in 3D and directs the camera. The field lives in `arena.js` and the drivers and human players in `players.js`. |
 | `js/record.js` | The record page: match replay, world rank and trophy case |
 
-Reduced motion and “Calm the bees” disable the scroll-driven tour and automatic camera movement. Visitors can still use the sliders, part buttons and explicit playback controls.
+The tour is a scroll story: each chapter plays its own slow loop as it scrolls into view. The camera flies between chapters, and a huge word and a coloured glow sit behind the robot. Reduced motion and “Calm the bees” show each chapter as a still frame with no scan, trails or flashes, and stop automatic camera movement. Visitors can still scroll through the chapters and drag the robot.
 
 ## Updating the season CAD
 
-The two models come from one Onshape assembly. The replay uses a lower detail export for the wide shot. The tour shows a more detailed cutaway. The motion is illustrative and the match is scripted. The tally counts only 17670’s hive tips.
+The two models come from one Onshape assembly. The replay uses a lower detail export for the wide shot. The tour shows a more detailed cutaway. The path through the robot is illustrative.
 
-On phones the interactive tour is enabled by default. Set `PHONE_3D` in `js/robot.js` to false for a photo-only tour on narrow screens. Browsers reporting Save-Data or a 2G connection automatically use the photos.
+The match is simulated, not scripted: robots drive their plans, shoot only from in front of the hive's raised cell, launch pollen and nectar from their own flywheels at the real exit angle, and the hives tip when their raised cell gets heavy enough. The simulation uses its own sine, exponent and square-root-only maths, so every browser computes exactly the same match. Change a robot's plan, the field or the physics in `js/match-sim.js`, then run `node tools/check-season.mjs` to confirm the match is still sound and see the new score.
+
+Browsers reporting Save-Data or a 2G connection get the photo tour instead of the 3D one.
 
 In Onshape, right-click the assembly tab, choose Export and select the single-file GLTF format. Save it as `models/robot.glb`. Git ignores the raw export so it stays on your computer. The following commands require Node 22.12 or newer. Only model processing needs the npm packages.
 
@@ -63,7 +69,7 @@ node tools/rig-robot.mjs models/robot-web.glb models/robot-tour.glb 0.0017
 node tools/check-season.mjs
 ```
 
-The check also works directly on the included files with no npm packages installed. It verifies the timeline, robot clearance, ball paths and named moving parts. For a different design, update the part selection in `tools/rig-robot.mjs`, the axes and ball positions in `js/cad.js`, and the viewpoints in `js/robot-viewer.js`. The CAD uses metres and the match uses inches.
+The check also works directly on the included files with no npm packages installed. It simulates the match and verifies that robots stay clear of the walls, the hive frame and each other, that no piece leaves the field or sinks into the floor, that no robot holds more than 4 pieces, and that each alliance tips its hive several times. It also checks the ball path and the named moving parts. For a different design, update the part selection in `tools/rig-robot.mjs`, the axes and ball positions in `js/cad.js`, and the viewpoints in `js/robot-viewer.js`. The CAD uses metres and the match uses inches.
 
 The local Three.js r169 add-ons use relative imports to `js/vendor/three.module.min.js`. Keep these versions together if upgrading. The decoder comes from meshoptimizer 1.3 with an ES module export. Run `npx prettier@3.5.3 --check "js/*.js" css/season.css` to check formatting. Vendor files, generated match data and SVG path data are excluded.
 

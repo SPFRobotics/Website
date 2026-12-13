@@ -1,145 +1,446 @@
 import * as T from "./vendor/three.module.min.js";
-import { loadRobot, gamePiece, piecePosition, studio } from "./cad.js";
+import { loadRobot, gamePiece, piecePosition, studio, radii, launchers, exitDirection } from "./cad.js";
+import { createFx } from "./tour-fx.js";
 
-// Azimuth, elevation, radius, target, then visible mechanisms in the cutaway.
-const cameras = [
-  [31, 20, 1.34, [0, 0.175, 0.052], []],
-  [20, 10, 0.73, [0.035, 0.103, 0.134], ["roller", "intake", "wedges"]],
-  [12, 36, 0.88, [0, 0.073, 0.16], ["wedges", "roller", "intake"]],
-  [78, 18, 0.78, [0.074, 0.18, 0], ["liftHigh", "liftLow", "liftFront", "transfer"]],
-  [7, 12, 1.03, [-0.04, 0.247, -0.077], ["launcher", "flyA", "flyB"]],
-  [-65, 26, 0.43, [0, 0.36, -0.086], ["vision"]],
-  [93, 15, 0.78, [0.145, 0.27, -0.061], ["electronics"]],
-  [
-    -69,
-    11,
-    0.91,
-    [-0.194, 0.071, -0.04],
-    ["wheelFrontLeft", "wheelRearLeft", "wheelFrontRight", "wheelRearRight"],
-  ],
+const wheels = ["wheelFrontLeft", "wheelRearLeft", "wheelFrontRight", "wheelRearRight"];
+// Camera for each chapter: azimuth, elevation, distance, target, highlighted parts.
+export const shots = {
+  full: [34, 17, 1.3, [0, 0.17, 0.02], []],
+  wedges: [24, 40, 0.92, [0.07, 0.06, 0.22], ["wedges", "roller", "tubing", "intake"]],
+  intake: [58, 7, 0.6, [0.035, 0.1, 0.16], ["roller", "tubing", "intake", "wedges"]],
+  transfer: [80, 16, 0.76, [0.074, 0.18, -0.005], ["liftHigh", "liftLow", "liftFront", "transfer"]],
+  launcher: [-72, 18, 0.95, [-0.03, 0.23, -0.118], ["launcher", "flyA", "flyB"]],
+  camera: [-65, 26, 0.45, [0, 0.36, -0.086], ["vision"]],
+  hubs: [93, 15, 0.8, [0.145, 0.27, -0.061], ["electronics"]],
+  drive: [-62, 12, 1.05, [-0.12, 0.07, -0.04], wheels],
+  // The last chapter: the whole robot, free to spin, zoom and explore.
+  explore: [30, 20, 1.35, [0, 0.17, 0.02], []],
+};
+const chapterOf = {
+  roller: "intake",
+  tubing: "intake",
+  intake: "intake",
+  wedges: "wedges",
+  liftLow: "transfer",
+  liftHigh: "transfer",
+  liftFront: "transfer",
+  transfer: "transfer",
+  flyA: "launcher",
+  flyB: "launcher",
+  launcher: "launcher",
+  vision: "camera",
+  electronics: "hubs",
+};
+for (const w of wheels) chapterOf[w] = "drive";
+
+// One trip through the robot: seconds against position on the path.
+const route = [
+  [0, 0],
+  [0.75, 0.11],
+  [1.2, 0.24],
+  [1.65, 0.4],
+  [2.35, 0.62],
+  [2.7, 0.73],
+  [2.88, 1],
 ];
-const clamp = T.MathUtils.clamp;
+const RELEASE = 2.88,
+  TRIP = RELEASE + 1.05;
+// Each chapter replays the part of the trip it explains, on a loop. The
+// whole robot shows a pollen and a nectar together; close-ups take turns,
+// pollen first. Everything runs a little slower than life.
+const SPEED = 0.7;
+const loops = {
+  full: { from: 0, to: TRIP, period: 5, together: true },
+  wedges: { wedge: true, from: 0, to: 1.95, period: 2.6 },
+  intake: { from: 0, to: 1.6, period: 2.2 },
+  transfer: { from: 1.05, to: 2.55, period: 2.1 },
+  launcher: { from: 2.15, to: TRIP, period: 2.4 },
+};
+const kinds = ["pollen", "nectar"];
+// Monotone cubic through the route keys, so the ball speeds up and slows
+// down smoothly instead of switching speed at each key.
+const slopes = route.map((_, i) => {
+  if (i === 0) return 0;
+  if (i === route.length - 1) return (route[i][1] - route[i - 1][1]) / (route[i][0] - route[i - 1][0]);
+  const a = (route[i][1] - route[i - 1][1]) / (route[i][0] - route[i - 1][0]);
+  const b = (route[i + 1][1] - route[i][1]) / (route[i + 1][0] - route[i][0]);
+  return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+});
+function along(time) {
+  const i = Math.max(
+    0,
+    route.findLastIndex(([t]) => t <= time),
+  );
+  if (i >= route.length - 1) return 1;
+  const [t0, u0] = route[i],
+    [t1, u1] = route[i + 1],
+    h = t1 - t0,
+    s = (time - t0) / h;
+  const s2 = s * s,
+    s3 = s2 * s;
+  return (
+    (2 * s3 - 3 * s2 + 1) * u0 +
+    (s3 - 2 * s2 + s) * h * slopes[i] +
+    (-2 * s3 + 3 * s2) * u1 +
+    (s3 - s2) * h * slopes[i + 1]
+  );
+}
+const V3 = (x, y, z) => new T.Vector3(x, y, z);
+// A ball rolling across the floor meets the right-hand wedge and is steered in.
+function wedgePath(kind) {
+  const r = radii[kind],
+    join = piecePosition(0.08, kind);
+  return new T.CatmullRomCurve3([
+    V3(0.33, r, 0.6),
+    V3(0.235, r, 0.39),
+    V3(0.15, r, 0.285),
+    V3(0.09, join.y, 0.23),
+    join,
+  ]);
+}
+function released(kind, seconds) {
+  // Slow motion after release: the real exit speed is about 5 m/s.
+  const s = seconds * 0.42;
+  return piecePosition(1, kind)
+    .addScaledVector(exitDirection, 4.6 * s)
+    .add(V3(0, -4.9 * s * s, 0));
+}
+function tripPosition(kind, time) {
+  return time <= RELEASE ? piecePosition(along(time), kind) : released(kind, time - RELEASE);
+}
 
-export async function createViewer(stage, url, calm, onFailure) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  const canvas = renderer.domElement;
-  canvas.tabIndex = 0;
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "Team 17670 robot. Drag or use the arrow keys to rotate.");
-  const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(34, 1, 0.01, 8);
-  const robot = await loadRobot(url);
-  scene.add(robot.model);
-  studio(renderer, scene);
-  scene.add(new T.HemisphereLight("#ffffff", "#7889c7", 1.05));
-  const key = new T.DirectionalLight("#fff6e2", 1.95);
-  key.position.set(1, 3, 2);
-  const rim = new T.DirectionalLight("#accbff", 2.5);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, {
-    left: -0.4,
-    right: 0.4,
-    top: 0.4,
-    bottom: -0.4,
-    near: 0.1,
-    far: 5,
-  });
-  key.shadow.normalBias = 0.001;
-  key.shadow.bias = -0.0001;
-  rim.position.set(-2, 1, -2);
-  scene.add(key, rim);
-
-  const floor = new T.GridHelper(2.4, 24, 0x849cee, 0x6171b5);
-  floor.material.transparent = true;
-  floor.material.opacity = 0.19;
-  scene.add(floor);
-  const shadow = new T.Mesh(
-    new T.PlaneGeometry(0.82, 0.74),
+function floor() {
+  const group = new T.Group();
+  const catcher = new T.Mesh(
+    new T.PlaneGeometry(4, 4),
+    new T.ShadowMaterial({ color: "#02041c", opacity: 0.34 }),
+  );
+  catcher.rotation.x = -Math.PI / 2;
+  catcher.receiveShadow = true;
+  const grid = new T.Mesh(
+    new T.PlaneGeometry(4, 4),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       vertexShader:
-        "varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "varying vec2 v; void main(){gl_FragColor=vec4(.01,.01,.06,.73*(1.-smoothstep(.12,.5,length(v-.5))));}",
+        "varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: `varying vec2 p;
+        float lines(float size, float width) {
+          vec2 g = abs(fract(p / size - .5) - .5) / fwidth(p / size);
+          return 1. - min(min(g.x, g.y) / width, 1.);
+        }
+        void main() {
+          float fade = 1. - smoothstep(.35, 1.45, length(p));
+          float a = max(lines(.1, 1.) * .16, lines(.6, 1.6) * .42) * fade;
+          gl_FragColor = vec4(.62, .7, 1., a);
+        }`,
     }),
   );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.001;
-  scene.add(shadow);
+  grid.rotation.x = -Math.PI / 2;
+  grid.position.y = 0.0005;
+  const blob = new T.Mesh(
+    new T.PlaneGeometry(0.86, 0.8),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader:
+        "varying vec2 v; void main(){ gl_FragColor = vec4(.01, .01, .06, .62 * (1. - smoothstep(.1, .5, length(v - .5)))); }",
+    }),
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.001;
+  group.add(grid, catcher, blob);
+  return { group, blob };
+}
 
-  const balls = { pollen: gamePiece("pollen", true), nectar: gamePiece("nectar", true) };
-  // Reveal the game piece through the shell in the cutaway. The ball is
-  // still lit in world space so its spin and surface stay easy to read.
-  for (const ball of Object.values(balls)) {
-    ball.material.transparent = true;
-    ball.material.depthTest = false;
-    ball.renderOrder = 5;
-    scene.add(ball);
-  }
-  const trail = Array.from({ length: 16 }, () => {
-    const bead = new T.Mesh(
-      new T.SphereGeometry(0.004, 8, 6),
-      new T.MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true }),
-    );
-    bead.renderOrder = 4;
-    scene.add(bead);
-    return bead;
+function ball(kind) {
+  const mesh = gamePiece(kind, true);
+  mesh.castShadow = true;
+  // Where the ball is hidden by the robot, draw a tinted silhouette instead.
+  const ghost = new T.Mesh(
+    mesh.geometry,
+    new T.MeshBasicMaterial({
+      color: kind === "pollen" ? "#ffd84a" : "#7fb0ff",
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      depthFunc: T.GreaterDepth,
+    }),
+  );
+  ghost.renderOrder = 4;
+  mesh.add(ghost);
+  mesh.visible = false;
+  mesh.userData.last = null;
+  return mesh;
+}
+
+export async function createViewer(stage, url, { calm, onFailure, onPick, label }) {
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const canvas = renderer.domElement;
+  canvas.tabIndex = 0;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute(
+    "aria-label",
+    "Team 17670 robot. Drag or use the arrow keys to rotate. Select a part to learn about it.",
+  );
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(32, 1, 0.01, 10);
+  const robot = await loadRobot(url, { flex: true, marks: true });
+  scene.add(robot.model);
+  studio(renderer, scene, 0.72);
+  scene.add(new T.HemisphereLight("#ffffff", "#6573b6", 0.85));
+  const key = new T.DirectionalLight("#fff3df", 2.3);
+  key.position.set(1.1, 2.6, 1.7);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, {
+    left: -0.5,
+    right: 0.5,
+    top: 0.5,
+    bottom: -0.5,
+    near: 0.5,
+    far: 6,
   });
-  let active = 0,
-    progress = 0,
-    kind = "pollen",
+  key.shadow.normalBias = 0.0015;
+  key.shadow.bias = -0.0002;
+  key.shadow.radius = 4;
+  const rim = new T.DirectionalLight("#9fbcff", 2.6);
+  rim.position.set(-2, 1.2, -2.2);
+  const fill = new T.DirectionalLight("#ffffff", 0.55);
+  fill.position.set(-1.5, 0.6, 2);
+  scene.add(key, rim, fill);
+  const ground = floor();
+  scene.add(ground.group);
+
+  const balls = { pollen: ball("pollen"), nectar: ball("nectar") };
+  scene.add(balls.pollen, balls.nectar);
+  // A dashed route for each piece: they share the intake and the lift,
+  // then split to their own launchers.
+  const routes = kinds.map((kind) => {
+    const points = [];
+    for (let i = 0; i <= 160; i++) points.push(piecePosition(i / 160, kind));
+    for (let i = 1; i <= 24; i++) points.push(released(kind, i * 0.05));
+    const line = new T.Line(
+      new T.BufferGeometry().setFromPoints(points),
+      new T.LineDashedMaterial({
+        color: kind === "pollen" ? "#ffd65a" : "#8fb6ff",
+        dashSize: 0.012,
+        gapSize: 0.009,
+        transparent: true,
+        opacity: 0.6,
+        depthTest: false,
+      }),
+    );
+    line.computeLineDistances();
+    line.renderOrder = 2;
+    scene.add(line);
+    return line;
+  });
+
+  let chapter = "full",
+    chosen = [],
+    playing = true,
     visible = false,
-    pending,
+    pending = 0,
     stamp = 0,
-    driveStart = 0;
-  const target = new T.Vector3(...cameras[0][3]),
+    clock = 0,
+    chapterTime = 0,
+    lastTouch = -1e9,
+    pull = 1;
+  const mech = { intake: 0, lift: 0, fly: 0, wheels: [0, 0, 0, 0] };
+  const target = new T.Vector3(...shots.full[3]),
     desired = target.clone();
-  let [theta, phi, radius] = cameras[0];
+  let [theta, phi, radius] = shots.full;
   let az = theta,
     el = phi,
-    distance = radius;
-  function positionAt(u) {
-    if (u <= 0.87) return piecePosition(u / 0.87, kind);
-    // Slow the exit so the upward tangent remains visible after release.
-    const dt = (u - 0.87) * 0.5;
-    return piecePosition(1, kind).add(new T.Vector3(dt * 1.3, dt * (5.15 - 4.905 * dt), 0));
+    distance = radius,
+    spinVelocity = 0;
+  const fx = createFx({ scene, renderer, robot, cam, stage, target });
+  fx.hold(calm());
+  let size = [1, 1],
+    flight = null,
+    kick = 0,
+    revealed = false;
+  // Mouse position over the stage, for a little parallax.
+  const look = { x: 0, y: 0, sx: 0, sy: 0 };
+
+  // Rolling: turn each ball by the distance it moved, about the axis
+  // perpendicular to its motion and the surface it is pressed against.
+  const axis = new T.Vector3(),
+    step = new T.Quaternion(),
+    contact = new T.Vector3(),
+    move = new T.Vector3();
+  function roll(mesh, kind, position, surface) {
+    const last = mesh.userData.last;
+    if (last) {
+      move.subVectors(position, last);
+      const d = move.length();
+      if (d > 1e-6 && d < 0.05) {
+        axis.crossVectors(surface, move).normalize();
+        step.setFromAxisAngle(axis, d / radii[kind]);
+        mesh.quaternion.premultiply(step);
+      }
+    }
+    mesh.userData.last = (last ?? new T.Vector3()).copy(position);
+    mesh.position.copy(position);
   }
-  function pose() {
-    const show = active <= 4;
-    for (const [name, ball] of Object.entries(balls)) ball.visible = show && kind === name;
-    const ball = balls[kind];
-    ball.position.copy(positionAt(progress));
-    ball.rotation.x = -progress * 16;
-    ball.rotation.z = -Math.max(progress - 0.63, 0) * 19;
-    trail.forEach((dot, j) => {
-      const u = progress - (j + 1) * 0.013;
-      dot.visible = show && u > 0;
-      if (!dot.visible) return;
-      dot.position.copy(positionAt(u));
-      dot.material.color.set(kind === "pollen" ? "#ffe690" : "#80cfff");
-      dot.material.opacity = (1 - j / trail.length) * 0.87;
-    });
-    robot.spin(progress * 8, progress * 0.32);
-    desired.fromArray(cameras[active][3]);
-    if (active === 4) desired.y += Math.max(progress - 0.875, 0) * 1.53;
+  function surfaceAt(u, kind, position) {
+    if (u < 0.3) return contact.set(0, 1, 0);
+    if (u < 0.73) return contact.set(0, 0, 1);
+    const l = launchers[kind];
+    return contact.set(l.x - position.x, l.y - position.y, 0).normalize();
   }
+  const wedgeCurves = { pollen: wedgePath("pollen"), nectar: wedgePath("nectar") };
+  function hide(mesh) {
+    mesh.visible = false;
+    mesh.userData.last = mesh.userData.time = null;
+  }
+  function placeBalls() {
+    const loop = loops[chapter];
+    for (const kind of kinds) {
+      const mesh = balls[kind];
+      if (!loop) {
+        hide(mesh);
+        continue;
+      }
+      const span = loop.to - loop.from;
+      // Together: nectar half a period behind. Taking turns: nectar runs
+      // in every other cycle.
+      const cycle = loop.together ? loop.period : loop.period * 2;
+      const delay = kind === "pollen" ? 0 : loop.period / (loop.together ? 2 : 1);
+      // Calm: a still frame with both pieces partway along their routes.
+      const local = calm()
+        ? span * (kind === "pollen" ? 0.5 : 0.78)
+        : chapterTime < delay
+          ? -1
+          : (chapterTime - delay) % cycle;
+      if (local < 0 || local > span) {
+        hide(mesh);
+        continue;
+      }
+      let position,
+        u = 0;
+      const scale = Math.min(1, local / 0.18, (span - local) / 0.18 + (loop.to >= TRIP ? 1 : 0));
+      if (loop.wedge) {
+        if (local < 1.15) position = wedgeCurves[kind].getPointAt(local / 1.15);
+        else {
+          u = 0.08 + ((local - 1.15) / 0.8) * 0.2;
+          position = piecePosition(u, kind);
+        }
+      } else {
+        const time = loop.from + local;
+        u = time <= RELEASE ? along(time) : 1.1;
+        position = tripPosition(kind, time);
+        // The moment a ball leaves its flywheel: flash and a small jolt.
+        const before = mesh.userData.time;
+        mesh.userData.time = time;
+        if (!calm() && before != null && before < RELEASE && time >= RELEASE) {
+          fx.launch(kind, piecePosition(1, kind));
+          kick = 1;
+        }
+      }
+      mesh.visible = scale > 0.02;
+      mesh.scale.setScalar(Math.max(0.02, scale));
+      roll(mesh, kind, position, surfaceAt(u, kind, position));
+    }
+  }
+
+  function animate(dt) {
+    const still = calm();
+    if (!still && playing) {
+      chapterTime += dt * SPEED;
+      mech.intake += 8 * dt;
+      mech.lift += 7.5 * dt;
+      mech.fly += 17 * dt;
+    }
+    // Drive: slide sideways and back. Mecanum wheels turn in opposite pairs.
+    let slide = 0;
+    if (chapter === "drive" && !still)
+      slide = 0.13 * Math.sin(chapterTime * 1.25) * Math.min(1, chapterTime / 0.8);
+    const w = (slide - robot.model.position.x) / 0.052;
+    robot.model.position.x = ground.blob.position.x = slide;
+    mech.wheels[0] += w;
+    mech.wheels[3] += w;
+    mech.wheels[1] -= w;
+    mech.wheels[2] -= w;
+    robot.drive(mech);
+    placeBalls();
+    const spheres = [];
+    for (const kind of kinds) {
+      const mesh = balls[kind];
+      if (mesh.visible)
+        spheres.push({
+          x: mesh.position.x,
+          y: mesh.position.y,
+          z: mesh.position.z,
+          r: radii[kind] * mesh.scale.x,
+        });
+    }
+    robot.flex(spheres, dt);
+    // Route lines fade in and out with their chapters.
+    const shown = ["full", "intake", "transfer", "launcher"].includes(chapter) ? 0.6 : 0;
+    let fading = false;
+    for (const line of routes) {
+      const m = line.material;
+      m.opacity = still ? shown : m.opacity + (shown - m.opacity) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(m.opacity - shown) < 0.01) m.opacity = shown;
+      else fading = true;
+      line.visible = m.opacity > 0;
+    }
+    const busy = fx.update(dt, still, balls, ...size);
+    // True while anything is still fading, so rendering continues when calm.
+    return robot.fade(still ? Infinity : dt) || fading || busy;
+  }
+
   function request() {
     if (visible && !pending) pending = requestAnimationFrame(render);
   }
   function render(now) {
     pending = 0;
     if (!visible) return;
-    const dt = Math.min(0.05, (now - stamp) / 1000);
+    const dt = stamp ? Math.min(0.05, (now - stamp) / 1000) : 1 / 60;
     stamp = now;
-    const k = calm() ? 1 : 1 - Math.exp(-dt * 10);
-    theta += k * (az - theta);
-    phi += k * (el - phi);
-    radius += k * (distance - radius);
-    target.lerp(desired, k);
+    const still = calm();
+    clock += dt;
+    if (!grab && Math.abs(spinVelocity) > 0.5) {
+      az += spinVelocity * dt;
+      spinVelocity *= Math.exp(-dt * 3.2);
+    }
+    // The whole robot turns slowly until someone takes over.
+    if (!still && !grab && clock - lastTouch > 4) az += ({ full: 5, explore: 7 }[chapter] ?? 0) * dt;
+    // Between chapters the camera flies on an arc: it eases out, rises and
+    // pulls back a little mid-way, then settles on the new part.
+    let lift = 0,
+      push = 0;
+    if (flight && !still && !grab) {
+      flight.t += dt / flight.length;
+      const p = Math.min(1, flight.t),
+        e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2,
+        arc = Math.sin(Math.PI * e);
+      const [t0, p0, r0, g0] = flight.from;
+      theta = t0 + (az - t0) * e;
+      phi = p0 + (el - p0) * e;
+      radius = r0 + (distance - r0) * e;
+      target.lerpVectors(g0, desired, e);
+      lift = arc * flight.lift;
+      push = arc * flight.push;
+      if (p >= 1) flight = null;
+    } else {
+      flight = null;
+      const k = still ? 1 : 1 - Math.exp(-dt * 7);
+      theta += k * (az - theta);
+      phi += k * (el - phi);
+      radius += k * (distance - radius);
+      target.lerp(desired, k);
+    }
+    const ease = still ? 1 : 1 - Math.exp(-dt * 2.5);
+    look.sx += ((still ? 0 : look.x) - look.sx) * ease;
+    look.sy += ((still ? 0 : look.y) - look.sy) * ease;
+    kick *= Math.exp(-dt * 9);
     const moving =
       Math.abs(az - theta) +
         Math.abs(el - phi) +
@@ -148,85 +449,255 @@ export async function createViewer(stage, url, calm, onFailure) {
       0.015;
     cam.position
       .setFromSphericalCoords(
-        radius / Math.min(cam.aspect, 1),
-        T.MathUtils.degToRad(90 - phi),
-        T.MathUtils.degToRad(theta),
+        (radius / Math.min(cam.aspect, 1)) * pull * (1 + push - 0.018 * kick),
+        T.MathUtils.degToRad(90 - Math.min(86, phi + lift - look.sy * 3)),
+        T.MathUtils.degToRad(theta - look.sx * 5),
       )
       .add(target);
     cam.lookAt(target);
-    const driving = active === 7 && !calm() && now - driveStart < 2600;
-    if (driving) robot.spin(0, (now - driveStart) * 0.00032);
+    const fading = animate(dt);
     renderer.render(scene, cam);
-    if (moving || driving) request();
+    if (!still || moving || fading) request();
   }
-  function reset() {
-    [az, el, distance] = cameras[active];
+
+  // Start a flight from where the camera is now to az, el and distance.
+  function fly(length) {
+    const span =
+      Math.abs(az - theta) +
+      Math.abs(el - phi) +
+      Math.abs(distance - radius) * 60 +
+      target.distanceTo(desired) * 150;
+    flight =
+      calm() || span < 4
+        ? null
+        : {
+            from: [theta, phi, radius, target.clone()],
+            t: 0,
+            length: length ?? 1.05 + Math.min(0.75, span / 160),
+            lift: Math.min(16, span * 0.12),
+            push: Math.min(0.25, span / 300),
+          };
+  }
+  function frame() {
+    const shot = shots[chapter];
+    // Take the short way round, however far the robot has been spun.
+    az = shot[0] + 360 * Math.round((theta - shot[0]) / 360);
+    [, el, distance] = shot;
+    desired.fromArray(shot[3]);
+    spinVelocity = 0;
+    fly();
     request();
   }
-  function update(i, t, piece) {
-    if (i !== active) {
-      active = i;
-      if (active === 7) driveStart = performance.now();
-      robot.isolate(cameras[i][4]);
-      reset();
-    }
-    progress = t;
-    kind = piece;
-    pose();
+  function setChapter(id) {
+    if (id === chapter) return;
+    chapter = id;
+    chapterTime = 0;
+    chosen = [];
+    robot.isolate(shots[id][4], !calm());
+    if (revealed) fx.setChapter(id);
+    stage.classList.toggle("exploring", id === "explore");
+    if (id === "explore") hint.hidden = false;
+    for (const kind of kinds) balls[kind].userData.last = null;
+    frame();
+  }
+  function resume() {
+    playing = true;
     request();
   }
-  function resize() {
-    const w = stage.clientWidth,
-      h = stage.clientHeight;
-    if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(1.65, devicePixelRatio));
-    renderer.setSize(w, h, false);
-    cam.aspect = w / h;
-    cam.updateProjectionMatrix();
+  function pause() {
+    playing = false;
     request();
   }
-  function setVisible(v) {
-    visible = v;
-    if (v) request();
-  }
+
+  // Pointer input: drag to turn (with momentum), pinch or buttons to zoom,
+  // hover to preview a part, click a part to open its chapter.
   const hint = stage.querySelector(".hint");
-  let grab;
+  const tip = document.createElement("span");
+  tip.className = "pick-tip";
+  tip.hidden = true;
+  stage.append(tip);
+  const pointers = new Map();
+  let grab = null,
+    pinch = null,
+    moved = 0,
+    lastPick = 0,
+    picked = null;
+  const ray = new T.Raycaster(),
+    ndc = new T.Vector2();
+  function pick(e) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, cam);
+    const hit = ray.intersectObjects(robot.pickable, false)[0];
+    return hit ? (chapterOf[hit.object.userData.part] ?? null) : null;
+  }
+  function preview(id, e) {
+    picked = id;
+    robot.hover(id ? shots[id][4] : []);
+    canvas.style.cursor = id ? "pointer" : "";
+    // A part chosen while exploring keeps its label until another is chosen.
+    if (!id && chosen.length) return request();
+    tip.hidden = !id;
+    if (id) {
+      const r = stage.getBoundingClientRect();
+      tip.textContent = label(id);
+      tip.style.left = e.clientX - r.left + "px";
+      tip.style.top = e.clientY - r.top + "px";
+    }
+    request();
+  }
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
-    grab = { x: e.clientX, y: e.clientY, az, el };
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    lastTouch = clock;
+    moved = 0;
+    flight = null;
     hint.hidden = true;
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { gap: Math.hypot(a.x - b.x, a.y - b.y), distance };
+      grab = null;
+    } else grab = { x: e.clientX, y: e.clientY, az, el, t: performance.now(), vx: 0 };
   };
   canvas.onpointermove = (e) => {
+    if (!pointers.has(e.pointerId)) {
+      if (e.pointerType === "mouse" && performance.now() - lastPick > 90) {
+        lastPick = performance.now();
+        preview(pick(e), e);
+      }
+      return;
+    }
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    lastTouch = clock;
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      distance = T.MathUtils.clamp(
+        (pinch.distance * pinch.gap) / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)),
+        0.25,
+        2.4,
+      );
+      request();
+      return;
+    }
     if (!grab) return;
-    az = grab.az + (grab.x - e.clientX) * 0.45;
-    el = clamp(grab.el + (e.clientY - grab.y) * 0.38, 0, 86);
+    const next = grab.az + (grab.x - e.clientX) * 0.45;
+    const now = performance.now();
+    grab.vx = (next - az) / Math.max(0.008, (now - grab.t) / 1000);
+    grab.t = now;
+    moved = Math.max(moved, Math.abs(grab.x - e.clientX) + Math.abs(e.clientY - grab.y));
+    az = next;
+    el = T.MathUtils.clamp(grab.el + (e.clientY - grab.y) * 0.38, 0, 86);
+    if (picked) preview(null, e);
     request();
   };
-  canvas.onlostpointercapture = () => {
-    grab = null;
+  canvas.onpointerup = (e) => {
+    if (grab && moved < 6) {
+      const id = pick(e);
+      if (chapter === "explore") {
+        // Exploring: light up the part where it is instead of leaving.
+        chosen = id && chosen !== shots[id][4] ? shots[id][4] : [];
+        robot.isolate(chosen, !calm());
+        tip.hidden = !chosen.length;
+        if (chosen.length) {
+          const r = stage.getBoundingClientRect();
+          tip.textContent = label(id);
+          tip.style.left = e.clientX - r.left + "px";
+          tip.style.top = e.clientY - r.top + "px";
+        }
+        request();
+      } else if (id) onPick(id);
+    } else if (grab && performance.now() - grab.t < 90)
+      spinVelocity = T.MathUtils.clamp(grab.vx, -400, 400);
+  };
+  canvas.onlostpointercapture = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (!pointers.size) grab = null;
+    request();
+  };
+  canvas.onpointerleave = (e) => {
+    if (!pointers.size) preview(null, e);
   };
   canvas.onkeydown = (e) => {
     const turn = { ArrowLeft: -12, ArrowRight: 12 }[e.key];
     const tilt = { ArrowUp: 8, ArrowDown: -8 }[e.key];
     if (!turn && !tilt) return;
     e.preventDefault();
+    lastTouch = clock;
     az += turn || 0;
-    el = clamp(el + (tilt || 0), 0, 86);
+    el = T.MathUtils.clamp(el + (tilt || 0), 0, 86);
     request();
   };
   stage.querySelectorAll("[data-zoom]").forEach(
     (button) =>
       (button.onclick = () => {
         const factor = +button.dataset.zoom;
-        if (!factor) return reset();
-        distance = clamp(distance * factor, 0.25, 2.4);
+        lastTouch = clock;
+        if (!factor) return frame();
+        distance = T.MathUtils.clamp(distance * factor, 0.25, 2.4);
         request();
       }),
   );
+  function resize() {
+    const w = stage.clientWidth,
+      h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    // Narrow screens: step back so the whole robot fits with a margin.
+    pull = w < 600 ? 1.22 : 1;
+    cam.updateProjectionMatrix();
+    size = [w, h];
+    fx.resize(w, h);
+    request();
+  }
   canvas.addEventListener("webglcontextlost", onFailure, { once: true });
   stage.querySelector(".poster").replaceWith(canvas);
   stage.querySelector(".tools").hidden = hint.hidden = false;
   new ResizeObserver(resize).observe(stage);
   resize();
-  return { update, reset, setVisible };
+  stage.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const r = stage.getBoundingClientRect();
+    look.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    look.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+  });
+  stage.addEventListener("pointerleave", () => (look.x = look.y = 0));
+  // The first time most of the stage is on screen, a scan line builds the
+  // robot from the floor up while the camera swoops in.
+  const entrance = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return;
+      entrance.disconnect();
+      const show = () => {
+        revealed = true;
+        fx.setChapter(chapter);
+      };
+      if (calm()) return fx.hold(true), show();
+      fx.entrance(show);
+      theta = az - 80;
+      phi = Math.min(80, el + 30);
+      radius = distance * 1.9;
+      fly(2.4);
+      request();
+    },
+    { threshold: 0.45 },
+  );
+  entrance.observe(stage);
+  document.addEventListener("calmchange", () => calm() && fx.hold(true));
+  return {
+    setChapter,
+    resume,
+    pause,
+    reset: frame,
+    get playing() {
+      return playing;
+    },
+    setVisible(v) {
+      visible = v;
+      stamp = 0;
+      if (v) request();
+    },
+  };
 }

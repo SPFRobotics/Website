@@ -30,7 +30,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="bar">
-    <a class="brand" href="index.html" aria-label="Raider Robotics, home"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><span>Raider Robotics</span><small>17670</small></a>
+    <a class="brand" href="index.html" aria-label="Raider Robotics 17670, home"><img class="mark" src="images/mark.svg" width="42" height="42" alt=""><span>Raider Robotics</span><small>17670</small></a>
     <button class="menu-btn" aria-expanded="false" aria-controls="nav"><span class="menu-bars" aria-hidden="true"></span>Menu</button>
     <nav id="nav" aria-label="Main">
       <a href="index.html" aria-current="page">Home</a>
@@ -58,7 +58,7 @@
     <div class="btns"><a class="btn" href="season.html">See our season</a><a class="btn quiet" href="team.html">Meet the team</a></div>
   </div>
   <div class="hero-team">
-    <img src="images/team-cut.webp" srcset="images/team-cut-small.webp 1200w, images/team-cut.webp 2200w" sizes="(min-width: 1500px) 1500px, 100vw" width="2200" height="620" fetchpriority="high" alt="The 2026&#8288;–&#8288;27 Raider Robotics team and mentors in matching bee hoodies">
+    <img src="images/team-cut.webp" srcset="images/team-cut-small.webp 1200w, images/team-cut.webp 2200w" sizes="(max-width: 640px) 230vw, (min-width: 1500px) 1500px, 100vw" width="2200" height="620" fetchpriority="high" alt="The 2026&#8288;–&#8288;27 Raider Robotics team and mentors in matching bee hoodies">
   </div>
 </section>
 
@@ -81,20 +81,29 @@
   </div>
 </section>
 
+<section class="build">
+  <div class="wrap build-in" data-in>
+    <a class="blueprint" href="season.html#robot" tabindex="-1" aria-hidden="true"><img class="lines" src="images/robot/front-lines.webp" width="1133" height="1000" alt=""><img class="real" src="images/robot/front-small.webp" width="900" height="794" alt=""><i class="scan"></i></a>
+    <div><h2>We build it</h2><p>Mecanum wheels, a surgical tubing intake and two launchers, designed in CAD and rebuilt all season long. See what every part of it does.</p><a class="more" href="season.html#robot">Explore the robot</a></div>
+  </div>
+</section>
+
 <section>
   <div class="wrap ways">
-    <article class="way" data-in>
-      <a class="pic blueprint" href="season.html#robot" tabindex="-1" aria-hidden="true"><img class="lines" src="images/robot/front-lines.webp" width="1133" height="1000" alt=""><img class="real" src="images/robot/front-small.webp" width="900" height="794" alt=""><i class="scan"></i></a>
-      <div><h2>We build it</h2><p>Mecanum wheels, a surgical tubing intake and a dual launcher, designed in CAD and rebuilt all season long. See what every part of it does.</p><a class="more" href="season.html#robot">Explore the robot</a></div>
-    </article>
     <article class="way" data-in>
       <div><a class="hive-faces" id="faces" href="team.html" tabindex="-1" aria-hidden="true"></a><p class="faces-name" id="faces-name">Point at a cell to see who’s who.</p></div>
       <div><h2>We’re a hive</h2><p>Mechanical, programming and business all share one workshop. Three student leads keep it buzzing, and most of us work on more than one thing.</p><a class="more" href="team.html">Meet all 15 of us</a></div>
     </article>
-    <article class="way" data-in>
-      <a class="pic" href="outreach.html" tabindex="-1" aria-hidden="true"><img src="images/photos/lego-workshop.webp" width="1400" height="1054" alt="" loading="lazy"></a>
-      <div><h2>We spread it</h2><p>Classrooms, fairs, the mall: we bring robots to people who’ve never driven one. That’s <span data-outreach="hours">156</span> hours already this season.</p><a class="more" href="outreach.html">See our outreach</a></div>
-    </article>
+  </div>
+</section>
+
+<section class="spread">
+  <img src="images/photos/lego-workshop.webp" width="1400" height="1054" alt="" loading="lazy">
+  <div class="wrap" data-in>
+    <p class="spread-num"><span data-outreach="hours">156</span><small>hours of outreach this season</small></p>
+    <h2>We spread it</h2>
+    <p>Classrooms, fairs, the mall: we bring robots to people who’ve never driven one, and let them take the controls.</p>
+    <a class="more" href="outreach.html">See our outreach</a>
   </div>
 </section>
 
@@ -107,34 +116,37 @@
 
 <section class="thanks">
   <div class="wrap">
-    <h2>Powered by people who believe in student engineers</h2>
+    <h2>Our sponsors</h2>
     <ul class="backers" data-sponsors>
-    <li><a href="https://blog.google/company-news/outreach-and-initiatives/google-org/google-grants-robotics-ai-education/" target="_blank" rel="noopener" data-cell aria-label="Google. Funding robotics and AI education. Opens their website.">
+    <li><a href="https://blog.google/company-news/outreach-and-initiatives/google-org/google-grants-robotics-ai-education/" target="_blank" rel="noopener" data-cell aria-label="Google: Funding robotics and AI education. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/google.webp" alt="" style="--lw:44" loading="lazy"></span><span class="rear"><b>Funding robotics and AI education</b><i>Visit</i></span>
     </a></li>
-    <li><a href="https://www.instru-met.com/" target="_blank" rel="noopener" data-cell aria-label="Instru-Met. Machines that test how strong things are. Opens their website.">
+    <li><a href="https://www.instru-met.com/" target="_blank" rel="noopener" data-cell aria-label="Instru-Met: Machines that test how strong things are. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/instru-met.webp" alt="" style="--lw:78" loading="lazy"></span><span class="rear"><b>Machines that test how strong things are</b><i>Visit</i></span>
     </a></li>
-    <li><a href="https://www.biffduncan.com/" target="_blank" rel="noopener" data-cell aria-label="Biff Duncan Associates. Keeping New Jersey online. Opens their website.">
+    <li><a href="https://www.biffduncan.com/" target="_blank" rel="noopener" data-cell aria-label="Biff Duncan Associates: Keeping New Jersey online. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/biff-duncan.webp" alt="" style="--lw:76" loading="lazy"></span><span class="rear"><b>Keeping New Jersey online</b><i>Visit</i></span>
     </a></li>
-    <li><a href="https://skillsbuild.org/high-school" target="_blank" rel="noopener" data-cell aria-label="IBM. Free tech courses for high schoolers. Opens their website.">
+    <li><a href="https://skillsbuild.org/high-school" target="_blank" rel="noopener" data-cell aria-label="IBM: Free tech courses for high schoolers. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/ibm.webp" alt="" style="--lw:62" loading="lazy"></span><span class="rear"><b>Free tech courses for high schoolers</b><i>Visit</i></span>
     </a></li>
-    <li><a href="https://www.eefofspf.org/home" target="_blank" rel="noopener" data-cell aria-label="Education Enrichment Foundation of Scotch Plains-Fanwood. Backing ideas in our own schools. Opens their website.">
+    <li><a href="https://www.eefofspf.org/home" target="_blank" rel="noopener" data-cell aria-label="Education Enrichment Foundation of Scotch Plains-Fanwood: Backing ideas in our own schools. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/eef.webp" alt="" style="--lw:56" loading="lazy"></span><span class="rear"><b>Backing ideas in our own schools</b><i>Visit</i></span>
     </a></li>
-    <li><a href="https://dowstem.us/" target="_blank" rel="noopener" data-cell aria-label="DoDSTEM. Finding the next generation of engineers. Opens their website.">
+    <li><a href="https://dowstem.us/" target="_blank" rel="noopener" data-cell aria-label="DoDSTEM: Finding the next generation of engineers. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/dodstem.webp" alt="" style="--lw:80" loading="lazy"></span><span class="rear"><b>Finding the next generation of engineers</b><i>Visit</i></span>
     </a></li>
-    <li><a href="https://www.deeganroofing.com" target="_blank" rel="noopener" data-cell aria-label="Deegan Roofing. Local roofers, 30+ years. Opens their website.">
+    <li><a href="https://www.deeganroofing.com" target="_blank" rel="noopener" data-cell aria-label="Deegan Roofing: Local roofers, 30+ years. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/deegan.webp" alt="" style="--lw:74" loading="lazy"></span><span class="rear"><b>Local roofers, 30+ years</b><i>Visit</i></span>
     </a></li>
-    <li><a href="https://centumnow.com/" target="_blank" rel="noopener" data-cell aria-label="Centum Technologies. IT support from Piscataway. Opens their website.">
+    <li><a href="https://centumnow.com/" target="_blank" rel="noopener" data-cell aria-label="Centum Technologies: IT support from Piscataway. Visit their website (opens in a new tab).">
       <span class="front"><img src="images/sponsors/centum.webp" alt="" style="--lw:70" loading="lazy"></span><span class="rear"><b>IT support from Piscataway</b><i>Visit</i></span>
     </a></li>
   </ul>
-    <div class="btns"><a class="btn blue" href="contact.html">Get in contact with us</a></div>
+    <div class="ask">
+      <p>Every part on our robot and every trip to a competition is paid for by sponsors like these. Want to help fund next season?</p>
+      <div class="btns"><a class="btn blue" href="contact.html">Get in contact with us</a><a class="more" href="sponsors.html">How sponsorship works</a></div>
+    </div>
   </div>
 </section>
 </main>

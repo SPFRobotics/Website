@@ -129,8 +129,11 @@
   const box = $("#faces"),
     people = [...ROSTER],
     spare = { "0,0": 1, "2,4": 1, "4,0": 1 },
-    said = $("#faces-name"),
-    idle = said.textContent;
+    said = $("#faces-name");
+  // Pointing shows names; on a touch screen a tap opens the team page instead.
+  if (matchMedia("(hover: none)").matches)
+    said.textContent = "Every cell is one of us. Tap to meet the team.";
+  const idle = said.textContent;
   let html = "";
   [3, 4, 5, 4, 3].forEach((n, r) => {
     html += "<div>";

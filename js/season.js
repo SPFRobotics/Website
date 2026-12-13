@@ -15,7 +15,7 @@ function near(element, callback) {
   observer.observe(element);
 }
 
-setupReplay(document.querySelector("#field-wrap"), ROBOT_FIELD, near);
+setupReplay(document.querySelector("#field-wrap"), { robot: ROBOT_FIELD }, near, calm);
 setupTour(document.querySelector("#tour"), ROBOT_3D, near, calm);
 
 // The sketch and the finished build have matching outlines. Use a native

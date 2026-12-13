@@ -1,216 +1,214 @@
-// Viewpoints use the same order as the annotated photos. The first five
-// also have positions on the game piece's path (0 = field, 1 = airborne).
+// Chapters in scroll order. photo is the matching step in robot-photos.js.
 const views = [
   {
+    id: "full",
+    word: "17670",
+    photo: 0,
     label: "Full robot",
     title: "From floor to hive",
-    at: 0,
-    text: "Scroll or press Play path to ride along. Our robot takes in a ball at the front and sends it out through the top.",
+    text: "Balls come in at the front and leave from the top. Yellow pollen and our blue nectar share the way in, then split to two launchers.",
   },
   {
-    label: "Intake",
-    title: "Grip the ball",
-    at: 0.235,
-    text: "Flexible tubing turns toward the inside of the robot. It bends around the ball and pulls it off the tiles.",
-  },
-  {
+    id: "wedges",
+    word: "Guide",
+    photo: 2,
     label: "Wedges",
     title: "Guide it in",
-    at: 0.104,
-    text: "The blue wedges catch balls near the edges of the robot and guide them between the wheels.",
+    text: "The blue wedges catch balls near the edges of the robot and steer them toward the middle of the intake.",
   },
   {
+    id: "intake",
+    word: "Grip",
+    photo: 1,
+    label: "Intake",
+    title: "Grip the ball",
+    text: "Surgical tubing on a green hub spins toward the robot. The soft tubes bend over the ball and pull it off the tiles.",
+  },
+  {
+    id: "transfer",
+    word: "Lift",
+    photo: 3,
     label: "Transfer",
     title: "Lift it up",
-    at: 0.435,
-    text: "A second set of tubing wheels grips the ball from both sides and lifts it out of storage toward the launchers.",
+    text: "Small tubing paddles grip the ball from both sides and lift it out of storage toward the launcher.",
   },
   {
+    id: "launcher",
+    word: "Launch",
+    photo: 4,
     label: "Launcher",
     title: "Send it flying",
-    at: 0.765,
-    text: "The ball rolls under a spinning wheel. A curved plate holds it against the wheel until it exits upward toward the hive.",
+    text: "There are two launchers. Pollen rolls under the middle flywheel and nectar under the wider one at the back. A curved hood presses each ball against its wheel and it leaves upward toward the hive.",
   },
   {
+    id: "camera",
+    word: "Aim",
+    photo: 5,
     label: "Camera",
     title: "Find the target",
-    text: "Our Limelight camera looks out over the frame. Its view helps the software line up the robot for a shot.",
+    text: "Our Limelight camera looks out over the frame. It reads the AprilTags under each hive cell so the code can line up a shot.",
   },
   {
+    id: "hubs",
+    word: "Think",
+    photo: 6,
     label: "Hubs",
     title: "Run the robot",
     text: "The Control Hub runs our code. The Expansion Hub connects more motors, sensors and servos.",
   },
   {
+    id: "drive",
+    word: "Slide",
+    photo: 7,
     label: "Drive",
     title: "Slide sideways",
-    text: "Angled rollers on the four mecanum wheels let us slide across the field while the robot keeps facing the hive.",
+    text: "Angled rollers on the four mecanum wheels let us slide across the field while the robot keeps facing its target.",
+  },
+  {
+    id: "explore",
+    word: "Explore",
+    photo: 0,
+    label: "Look around",
+    title: "Your turn",
+    text: "Drag to spin the robot all the way around, or up and down to tilt it. Pinch or use + and − to look closer, and tap any part to see what it is.",
   },
 ];
 
-function viewAt(t) {
-  if (t < 0.065) return 0;
-  if (t < 0.16) return 2;
-  if (t < 0.31) return 1;
-  return t < 0.59 ? 3 : 4;
-}
-
 export function setupTour(box, url, near, calm) {
   const stage = box.querySelector(".stage"),
-    controls = box.querySelector(".choices");
-  const slider = box.querySelector("input"),
-    play = box.querySelector("#follow");
-  const help = box.querySelector(".tour-help"),
-    panel = box.querySelector(".tour-panel");
-  const pieces = box.querySelectorAll("[data-piece]");
-  let position = 0,
-    index = -1,
-    kind = "pollen",
+    list = box.querySelector(".tour-steps");
+  const play = box.querySelector("#follow"),
+    help = box.querySelector(".tour-help");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  // A huge word for each chapter, behind the robot.
+  let word = null;
+  function headline(text) {
+    word?.classList.add("out");
+    const old = word;
+    setTimeout(() => old?.remove(), 900);
+    word = document.createElement("span");
+    word.className = "word";
+    word.setAttribute("aria-hidden", "true");
+    word.textContent = text;
+    stage.prepend(word);
+  }
+  let index = -1,
     viewer,
     photo,
-    playing = false,
     seen = false;
-  let frame,
-    previous = 0;
-  const buttons = views.map((view, i) => {
-    const button = document.createElement("button");
-    button.textContent = view.label;
-    button.type = "button";
-    button.onclick = () => {
-      pause();
-      select(i, view.at ?? position, true);
-      play.textContent = "Play path";
-      viewer?.reset();
-    };
-    controls.append(button);
-    return button;
+
+  // One block of text per chapter. Scrolling it to the middle of the screen
+  // shows that chapter.
+  const steps = views.map((view) => {
+    const step = document.createElement("article");
+    step.className = "step";
+    const title = document.createElement("h3");
+    title.textContent = view.title;
+    const text = document.createElement("p");
+    text.textContent = view.text;
+    const body = document.createElement("div");
+    body.append(title, text);
+    step.append(body);
+    list.append(step);
+    return step;
   });
-  function select(i, t, force = false) {
-    const changed = index !== i;
+  function go(i) {
+    const step = steps[i];
+    const top = step.getBoundingClientRect().top + scrollY - (innerHeight - step.offsetHeight) / 2;
+    scrollTo({ top, behavior: reduced.matches || calm() ? "auto" : "smooth" });
+    select(i);
+  }
+  function label() {
+    // Calm and the photo tour show still frames, so there is nothing to play.
+    play.hidden = !viewer || calm();
+    stage.closest(".tour").classList.toggle("exploring", views[index]?.id === "explore");
+    play.textContent = viewer && !viewer.playing ? "Play" : "Pause";
+  }
+  function select(i) {
+    if (i === index) return;
     index = i;
-    position = t;
-    slider.value = Math.round(t * 1000);
-    slider.setAttribute("aria-valuetext", views[i].title + " · " + Math.round(100 * t) + "%");
-    if (changed || force) {
-      const view = views[i];
-      box.querySelector("h3").textContent = view.title;
-      box.querySelector(".description p").textContent = view.text;
-      buttons.forEach((b, n) => b.setAttribute("aria-pressed", n === i));
-      photo?.(i);
-    }
-    viewer?.update(i, t, kind);
-  }
-  function seek(t) {
-    select(viewAt(t), t);
-    if (!playing) play.textContent = t >= 1 ? "Replay" : "Play path";
-  }
-  function pause() {
-    playing = false;
-    cancelAnimationFrame(frame);
-    play.textContent = position >= 1 ? "Replay" : "Play path";
-  }
-  function advance(now) {
-    const seconds = Math.min(0.1, (now - previous) / 1000);
-    previous = now;
-    seek(Math.min(1, position + seconds / 12));
-    if (position === 1) pause();
-    else frame = requestAnimationFrame(advance);
+    steps.forEach((step, n) => step.classList.toggle("is-active", n === i));
+    stage.dataset.chapter = views[i].id;
+    headline(views[i].word);
+    photo?.(views[i].photo);
+    viewer?.setChapter(views[i].id);
+    label();
   }
   play.onclick = () => {
-    if (playing) return pause();
-    if (position >= 1 || index > 4) seek(0);
-    playing = true;
-    play.textContent = "Pause";
-    previous = performance.now();
-    frame = requestAnimationFrame(advance);
+    if (!viewer) return;
+    if (viewer.playing) viewer.pause();
+    else viewer.resume();
+    label();
   };
-  slider.oninput = () => {
-    pause();
-    seek(+slider.value / 1000);
-  };
-  pieces.forEach(
-    (button) =>
-      (button.onclick = () => {
-        kind = button.dataset.piece;
-        pieces.forEach((b) => b.setAttribute("aria-pressed", b === button));
-        if (index > 4) seek(0);
-        else select(index, position);
-      }),
-  );
 
-  // The page scrolls normally. An extra stretch of page exists only when
-  // the whole interactive panel fits below the header and motion is on.
-  let scrollFrame,
-    lastScroll = window.scrollY;
-  function layout() {
-    const sticky = !!viewer && !calm() && panel.offsetHeight < innerHeight - 96;
-    box.classList.toggle("guided", sticky);
-    if (viewer) {
-      help.textContent =
-        (sticky ? "Scroll or drag the slider" : "Drag the slider") +
-        " to trace an approximate route through the CAD model.";
+  // Side by side, the card nearest 55% of the screen height is the chapter.
+  // Stacked, it is the card that fills most of the space under the robot.
+  let frame = 0;
+  const pinned = box.querySelector(".tour-stage");
+  function track() {
+    frame = 0;
+    const wide = innerWidth > 900;
+    const top = wide ? 0 : pinned.getBoundingClientRect().bottom;
+    let best = index < 0 ? 0 : index,
+      score = -Infinity;
+    steps.forEach((step, i) => {
+      const r = step.getBoundingClientRect();
+      const value = wide
+        ? -Math.abs((r.top + r.bottom) / 2 - innerHeight * 0.55)
+        : Math.min(r.bottom, innerHeight) - Math.max(r.top, top);
+      if (value > score) [score, best] = [value, i];
+    });
+    if (best !== index) {
+      const first = index >= 0;
+      select(best);
+      if (first && !calm()) navigator.vibrate?.(8);
     }
   }
-  function scroll() {
-    scrollFrame = 0;
-    if (!viewer || !seen || !box.classList.contains("guided")) return;
-    const r = box.getBoundingClientRect(),
-      top = parseFloat(getComputedStyle(panel).top);
-    const span = r.height - panel.offsetHeight;
-    if (span <= 0 || r.top > top + 12 || r.top < top - span - 12) return;
-    if (Math.abs(scrollY - lastScroll) < 2) return;
-    lastScroll = scrollY;
-    pause();
-    seek(Math.max(0, Math.min(1, (top - r.top) / span)));
+  addEventListener("scroll", () => (frame ||= requestAnimationFrame(track)), { passive: true });
+  // The sticky robot sits below the site header.
+  const header = document.querySelector(".top");
+  function measure() {
+    if (header) document.documentElement.style.setProperty("--top-h", header.offsetHeight + "px");
+    track();
   }
-  addEventListener(
-    "scroll",
-    () => {
-      if (!scrollFrame) scrollFrame = requestAnimationFrame(scroll);
-    },
-    { passive: true },
-  );
-  addEventListener("resize", layout);
-  new ResizeObserver(layout).observe(panel);
+  addEventListener("resize", measure);
+  measure();
   document.addEventListener("calmchange", () => {
-    if (calm()) pause();
-    layout();
     viewer?.reset();
+    label();
   });
   new IntersectionObserver(([entry]) => {
     seen = entry.isIntersecting;
-    if (!seen) pause();
     viewer?.setVisible(seen);
   }).observe(stage);
   async function fallback() {
-    pause();
     viewer = null;
-    box.classList.remove("guided");
-    box.querySelector(".piece-select").hidden = box.querySelector(".path-control").hidden = true;
     const { photos } = await import("./robot-photos.js");
     photo = photos(stage);
-    help.textContent = "Photo tour · Choose a part to see it highlighted.";
-    views[0].text =
-      "Blue wedges guide each ball to the intake. Choose a mechanism below to take a closer look.";
-    select(index, position, true);
+    // The photo tour can't be turned, so it ends at the drive.
+    const last = views.findIndex((view) => view.id === "explore");
+    if (last >= 0) steps.splice(last, 1)[0].remove();
+    help.textContent = "Photo tour. Each step highlights the part in a photo of the robot.";
+    photo(views[Math.max(0, index)].photo);
   }
-  select(0, 0);
+  select(Math.max(0, index));
   near(stage, async () => {
-    // The lightweight tour supports phones. Respect browser data-saving preferences.
-    const PHONE_3D = true;
+    // Respect browser data-saving preferences.
     const net = navigator.connection;
-    const lite =
-      (!PHONE_3D && matchMedia("(max-width: 700px)").matches) ||
-      net?.saveData ||
-      /2g/.test(net?.effectiveType ?? "");
-    if (!url || lite) return fallback();
+    if (!url || net?.saveData || /2g/.test(net?.effectiveType ?? "")) return fallback();
     try {
       const { createViewer } = await import("./robot-viewer.js");
-      viewer = await createViewer(stage, url, calm, fallback);
-      box.querySelector(".piece-select").hidden = box.querySelector(".path-control").hidden = false;
+      viewer = await createViewer(stage, url, {
+        calm,
+        onFailure: fallback,
+        onPick: (id) => go(views.findIndex((v) => v.id === id)),
+        label: (id) => views.find((v) => v.id === id).label,
+      });
       viewer.setVisible(seen);
-      select(index, position, true);
-      layout();
+      viewer.setChapter(views[index].id);
+      help.textContent =
+        "Drag the robot to turn it, or select a part to jump to it. The route through the CAD model is approximate.";
+      label();
     } catch (error) {
       console.warn("Using the robot photos", error);
       fallback();

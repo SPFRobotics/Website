@@ -161,7 +161,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const btn = $(".calm-btn"),
     label = () => {
       btn.innerHTML = `${BEE_SVG}${isCalm() ? "Wake the bees" : "Calm the bees"}`;
-      btn.setAttribute("aria-label", isCalm() ? "Turn animations on" : "Turn animations off");
+      btn.setAttribute(
+        "aria-label",
+        isCalm() ? "Wake the bees: turn animations on" : "Calm the bees: turn animations off",
+      );
     };
   btn.onclick = () => {
     store.set("bees", isCalm() ? "on" : "off");

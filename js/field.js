@@ -1,287 +1,357 @@
+// Plays back a recorded match: the CAD robot for every team, each game
+// piece where the physics left it, the hives, the people, and a camera that
+// keeps the important part of the field in view.
 import * as T from "./vendor/three.module.min.js";
-import { V, buildArena } from "./arena.js";
-import { studio, loadRobot, piecePosition, gamePiece, radii } from "./cad.js";
-import {
-  loads,
-  tips,
-  redTips,
-  robotPose,
-  hiveAngle,
-  unit,
-  smooth,
-  angleLimit,
-  AUTO,
-  TELEOP,
-} from "./match.js";
+import { buildArena } from "./arena.js";
+import { addPlayers } from "./players.js";
+import { studio, loadRobot, gamePiece } from "./cad.js";
+import { sizes, hive, hiveX, smooth } from "./match-sim.js";
 
-const inches = 1 / 0.0254;
-const gravity = 386.1; // inches/s²
-const airTime = 0.85;
-const up = new T.Vector3(0, 1, 0);
-const axle = new T.Vector3(1, 0, 0);
-const fixedSlots = [
-  [-6, -2],
-  [0, -2],
-  [6, -2],
-  [-3, 2],
-  [3, 2],
+const IN = 1 / 0.0254;
+const clamp = T.MathUtils.clamp;
+const colors = { yellow: "#ffcc15", red: "#e3343c", blue: "#2160ff" };
+const looks = [
+  // 17670 and its partner on blue, two opponents on red.
+  { plate: ["17670", "#1847b2"], colors: {} },
+  { plate: ["", "#1847b2"], colors: { wedges: "#5b86ff", electronics: "#3c4050" } },
+  { plate: ["", "#c8202e"], colors: { wedges: "#e0383e", roller: "#c8c9cf" } },
+  { plate: ["", "#c8202e"], colors: { wedges: "#ff6a3d", electronics: "#3c4050" } },
 ];
 
-function worldPoint(pose, point) {
-  return point.multiplyScalar(inches).applyAxisAngle(up, pose.yaw).add(V(pose.x, pose.y));
-}
-function pickupPoint(load, piece) {
-  const p = piecePosition(0, piece.kind);
-  p.x = piece.offset / inches;
-  p.y = radii[piece.kind];
-  return worldPoint({ ...load, yaw: load.face }, p);
-}
-
-// Transform a ball in a basket from local coordinates to world coordinates.
-// Use the same arm and tilt as the visible model, including while it tips.
-function basketPoint(x, side, angle, slot, height, roll = 0) {
-  const [dx, dz] = fixedSlots[slot];
-  const origin = V(x, 72, 43.95);
-  const arm = new T.Vector3(0, 0, -side * 17);
-  const seat = new T.Vector3(dx, height, T.MathUtils.lerp(dz, -side * 4.1, roll));
-  seat.applyAxisAngle(axle, -side * angleLimit);
-  return seat.add(arm).applyAxisAngle(axle, angle).add(origin);
-}
-
-// Sum ballistic motion between contacts. Subsequent hops lose energy.
-function bounce(height, t, restitution) {
-  if (t <= 0) return height;
-  const impact = Math.sqrt((2 * height) / gravity);
-  if (t < impact) return height - (gravity * t * t) / 2;
-  t -= impact;
-  let velocity = gravity * impact * restitution;
-  while (velocity > 2) {
-    if (t < (2 * velocity) / gravity) return velocity * t - (gravity * t * t) / 2;
-    t -= (2 * velocity) / gravity;
-    velocity *= restitution;
+// Read the recording at any time, blending neighbouring frames.
+function reader(data) {
+  const { fps } = data,
+    B = data.kinds.length,
+    R = data.teams.length;
+  // Only frames the simulation has finished.
+  function at(time) {
+    const last = Math.max(0, data.ready);
+    const f = clamp(time * fps, 0, last);
+    const i = Math.floor(f);
+    return [i, Math.min(i + 1, last), f - i];
   }
-  return 0;
-}
-
-function afterRelease(t, shot) {
-  const { start, launch, side, slot, tip, r, x, schedule } = shot;
-  const age = t - launch;
-  if (age < airTime) {
-    const u = unit(age / airTime);
-    const rim = basketPoint(x, side, side * angleLimit, slot, 7 + r);
-    const point = start.clone().lerp(rim, u);
-    point.y += 0.5 * gravity * age * (airTime - age);
-    return point;
-  }
-  // Pieces roll along the low wall before crossing the open rim.
-  const spill = t - tip - 1.38 - slot * 0.045;
-  if (spill < 0) {
-    const drop = age - airTime;
-    // A short compression and rebound after the ball clears the lip.
-    const height = -7 + r + bounce(14, drop * 2.1, 0.27);
-    const roll = unit((spill + 0.86) / 0.86);
-    return basketPoint(
-      x,
-      side,
-      hiveAngle(t, schedule),
-      slot,
-      height + 14 * roll * roll,
-      smooth(roll * 2),
-    );
-  }
-  const exit = basketPoint(x, side, hiveAngle(t - spill, schedule), slot, 7 + r, 1);
-  const range = 1 - Math.exp(-1.6 * spill);
-  exit.y = r + bounce(exit.y - r, spill, 0.39);
-  exit.z -= side * (15 + 3 * slot) * range;
-  exit.x += (slot - 2) * range * (x === 83 ? 4 : 3);
-  return exit;
-}
-
-function blueShot(load, piece) {
-  const { kind, launch, slot } = piece;
-  const start = worldPoint(robotPose(launch), piecePosition(1, kind));
+  const lerp = (a, b, k) => a + (b - a) * k;
   return {
-    start,
-    launch,
-    slot,
-    side: load.side,
-    tip: load.tip,
-    x: 83,
-    schedule: tips,
-    r: radii[kind] * inches,
-  };
-}
-function blueBall(t, load, piece, shot, hand, pose, releasePoint) {
-  const { launch, kind, offset } = piece;
-  const { pickup, release } = load;
-  if (t >= launch) return afterRelease(t, shot);
-  if (t < pickup) {
-    const target = pickupPoint(load, piece);
-    if (kind !== "nectar") return target;
-    if (t <= release) return hand;
-    // At release the blue player's hand is over the loading zone.
-    const age = t - release;
-    const point = releasePoint.clone();
-    point.lerp(target, 1 - Math.exp(-5 * age));
-    point.y = shot.r + bounce(releasePoint.y - shot.r, age, 0.32);
-    return point;
-  }
-  const picked = unit((t - pickup) / 0.36);
-  const enter = Math.max(pickup + 0.36, launch - 0.84);
-  const feed = unit((t - enter) / (launch - enter));
-  const inside = piecePosition(0.28 * picked + 0.72 * feed, kind);
-  // Keep the balls side by side until the transfer takes one.
-  inside.x = T.MathUtils.lerp(offset / inches, inside.x, smooth(feed * 3));
-  if (picked < 1) {
-    inside.y += (radii[kind] - radii.pollen) * (1 - picked);
-  }
-  return worldPoint(pose, inside);
-}
-
-function addPieces(scene, releasePoint) {
-  const prototypes = { pollen: gamePiece("pollen"), nectar: gamePiece("nectar") };
-  function make(kind) {
-    const m = prototypes[kind].clone();
-    m.scale.setScalar(inches);
-    m.castShadow = true;
-    scene.add(m);
-    return m;
-  }
-  for (const x of [16, 41, 65, 87, 107]) {
-    for (const y of [107, 111, 115]) make("pollen").position.copy(V(x, y, 1.4));
-  }
-  const blue = loads.flatMap((load) =>
-    load.pieces.map((piece) => ({
-      load,
-      piece,
-      shot: blueShot(load, piece),
-      mesh: make(piece.kind),
-    })),
-  );
-  const red = redTips.flatMap((tip, index) =>
-    fixedSlots.map((_, slot) => ({
-      start: V(25, 62, 17),
-      launch: tip - 1.17 - (4 - slot) * 1.24,
-      tip,
-      slot,
-      side: index ? 1 : -1,
-      x: 61,
-      schedule: redTips,
-      r: 1.4,
-      mesh: make("pollen"),
-    })),
-  );
-  const trail = Array.from({ length: 11 }, (_, i) => {
-    const dot = new T.Mesh(
-      new T.SphereGeometry(0.55 - i * 0.032, 8, 6),
-      new T.MeshBasicMaterial({ transparent: true, opacity: 0.81 - i * 0.05 }),
-    );
-    scene.add(dot);
-    return dot;
-  });
-  return function update(t, hand, pose) {
-    for (const dot of trail) dot.visible = false;
-    for (const { mesh, load, piece, shot } of blue) {
-      const appear = piece.kind === "nectar" ? load.release - 1.2 : load.human ? load.from - 1 : 0;
-      // Hide old rolled-out balls once they leave the active scoring area.
-      mesh.visible = t >= appear && t < shot.tip + 11;
-      if (!mesh.visible) continue;
-      mesh.position.copy(blueBall(t, load, piece, shot, hand, pose, releasePoint));
-      mesh.rotation.x = Math.min(shot.tip + 3 - load.pickup, Math.max(0, t - load.pickup)) * 12;
-      const age = t - shot.launch;
-      if (age >= 0 && age < airTime) {
-        trail.forEach((dot, i) => {
-          const dt = (i + 1) * 0.023;
-          dot.visible = age > dt;
-          if (!dot.visible) return;
-          dot.material.color.copy(mesh.material.color);
-          dot.position.copy(afterRelease(t - dt, shot));
-        });
-      }
-    }
-    for (const shot of red) {
-      shot.mesh.visible = t >= shot.launch && t < shot.tip + 10;
-      if (shot.mesh.visible) shot.mesh.position.copy(afterRelease(t, shot));
-    }
+    B,
+    R,
+    frame: (time) => Math.round(clamp(time * fps, 0, Math.max(0, data.ready))),
+    ball(id, time, v) {
+      const [i, j, k] = at(time),
+        a = (i * B + id) * 3,
+        b = (j * B + id) * 3,
+        p = data.pos;
+      // Don't blend across a teleport (a pickup or a load).
+      const jump = Math.abs(p[b] - p[a]) + Math.abs(p[b + 2] - p[a + 2]) > 40;
+      const s = jump ? Math.round(k) : k;
+      return v.set(lerp(p[a], p[b], s), lerp(p[a + 1], p[b + 1], s), lerp(p[a + 2], p[b + 2], s));
+    },
+    spin(id, time, q) {
+      const [i, j, k] = at(time),
+        a = (i * B + id) * 4,
+        b = (j * B + id) * 4,
+        r = data.rot;
+      const qa = new T.Quaternion(r[a], r[a + 1], r[a + 2], r[a + 3]);
+      return q.copy(qa).slerp(new T.Quaternion(r[b], r[b + 1], r[b + 2], r[b + 3]), k);
+    },
+    robot(id, time, out = {}) {
+      const [i, j, k] = at(time),
+        a = (i * R + id) * 10,
+        b = (j * R + id) * 10,
+        r = data.robots;
+      out.x = lerp(r[a], r[b], k);
+      out.z = lerp(r[a + 1], r[b + 1], k);
+      const turn = Math.atan2(Math.sin(r[b + 2] - r[a + 2]), Math.cos(r[b + 2] - r[a + 2]));
+      out.yaw = r[a + 2] + turn * k;
+      out.intake = lerp(r[a + 3], r[b + 3], k);
+      out.lift = lerp(r[a + 4], r[b + 4], k);
+      out.fly = lerp(r[a + 5], r[b + 5], k);
+      out.wheels = [0, 1, 2, 3].map((w) => lerp(r[a + 6 + w], r[b + 6 + w], k));
+      return out;
+    },
+    hive(side, time) {
+      const [i, j, k] = at(time),
+        s = side === "red" ? 0 : 1;
+      return lerp(data.hives[i * 2 + s], data.hives[j * 2 + s], k);
+    },
   };
 }
 
-function otherTeams(bots, time) {
-  const clock = time - T.MathUtils.clamp(time - AUTO, 0, TELEOP - AUTO);
-  function pose(i, x, y, angle, travel) {
-    const { g, wheels, roller, fly } = bots[i];
-    g.position.copy(V(x, y));
-    g.rotation.y = angle;
-    wheels.forEach((w) => (w.rotation.z = -travel / 2.1));
-    roller.rotation.z = travel;
-    fly.rotation.z = clock * 6;
-  }
-  const gather = redTips.reduce(
-    (k, t) => k + smooth((time - t + 13) / 5) - smooth((time - t - 1) / 5),
-    0,
-  );
-  const motion = Math.sin(clock * 0.24);
-  pose(0, 23 + 7 * gather, 62 + motion * (1 - gather) * 19, 0.3 * (1 - gather), motion * 19);
-  pose(1, 23 + 8 * Math.sin(clock * 0.15), 116 - 7 * motion, 0.5, 8 * motion);
-  pose(3, 115 + 7 * motion, 104 + 10 * Math.cos(clock * 0.18), -1.5, 12 * motion);
-}
-
-export async function createField(box, url) {
+export async function createField(box, data, urls) {
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   const canvas = renderer.domElement;
   canvas.setAttribute(
     "aria-label",
-    "Team 17670 on blue collects pollen and nectar and tips the hive six times.",
+    "A simulated BIOBUZZ match. Team 17670 is the blue robot with the honey ring around it.",
   );
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  canvas.setAttribute("role", "img");
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
-  scene.background = new T.Color("#172044");
-  const robot = await loadRobot(url);
-  robot.model.scale.setScalar(inches);
-  scene.add(robot.model);
-  studio(renderer, scene);
-  scene.environmentIntensity = 0.37;
-  const { bots3, hives3, players } = buildArena(renderer, scene);
-  const pieces = addPieces(scene, players.releasePoint);
-  const camera = new T.PerspectiveCamera(34, 1, 1, 1000);
-  const direction = new T.Vector3(0.36, 0.63, 1).normalize();
+  scene.background = new T.Color("#171c33");
+  scene.fog = new T.Fog("#171c33", 380, 820);
+  studio(renderer, scene, 0.42);
+  const { hives } = buildArena(renderer, scene);
+  const read = reader(data);
+
+  // ---- Robots -------------------------------------------------------------
+  const robots = await Promise.all(
+    looks.map(async (look) => {
+      const robot = await loadRobot(urls.robot, look);
+      robot.model.scale.setScalar(IN);
+      scene.add(robot.model);
+      return robot;
+    }),
+  );
+  const poses = robots.map(() => ({}));
+  // A honey ring under 17670.
+  const ring = new T.Mesh(
+    new T.RingGeometry(14, 15.6, 64),
+    new T.MeshBasicMaterial({ color: "#ffc629", transparent: true, opacity: 0.9, depthWrite: false }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.renderOrder = 2;
+  const glow = new T.Mesh(
+    new T.CircleGeometry(15, 48),
+    new T.MeshBasicMaterial({ color: "#ffc629", transparent: true, opacity: 0.16, depthWrite: false }),
+  );
+  glow.rotation.x = -Math.PI / 2;
+  const marker = new T.Group();
+  marker.add(ring, glow);
+  scene.add(marker);
+
+  // ---- Game pieces --------------------------------------------------------
+  const looksFor = new Map();
+  function pieceMaterial(kind, color) {
+    const key = kind + color;
+    if (!looksFor.has(key)) {
+      const m = gamePiece(kind, true, colors[color]).material;
+      m.map.anisotropy = 4;
+      looksFor.set(key, m);
+    }
+    return looksFor.get(key);
+  }
+  const geometry = {
+    pollen: new T.SphereGeometry(sizes.pollen, 28, 18),
+    nectar: new T.SphereGeometry(sizes.nectar, 28, 18),
+  };
+  const balls = data.kinds.map((kind, id) => {
+    const m = new T.Mesh(geometry[kind], pieceMaterial(kind, data.colors[id]));
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  });
+  // Fading dots behind every piece in flight.
+  const TRAIL = 14;
+  const trail = new T.InstancedMesh(
+    new T.SphereGeometry(0.62, 10, 8),
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }),
+    24 * TRAIL,
+  );
+  trail.frustumCulled = false;
+  trail.count = 0;
+  scene.add(trail);
+
+  const people = addPlayers(scene, data);
+
+  // ---- Camera ------------------------------------------------------------
+  const camera = new T.PerspectiveCamera(30, 1, 2, 1600);
+  const tips = data.events.filter((e) => e.type === "tip");
+  const view = { mode: "broadcast", yaw: 0, pitch: 0, zoom: 1 };
+  const eye = new T.Vector3(),
+    look = new T.Vector3(),
+    wantEye = new T.Vector3(),
+    wantLook = new T.Vector3();
+  let snap = true;
+  const tmp = new T.Vector3();
+  // Our robot, averaged over a second so the camera doesn't twitch.
+  function settledRobot(time) {
+    let x = 0,
+      z = 0,
+      n = 0;
+    const pose = {};
+    for (let k = -1; k <= 1; k += 0.2) {
+      read.robot(0, time + k, pose);
+      x += pose.x;
+      z += pose.z;
+      n++;
+    }
+    return tmp.set(x / n, 0, z / n).clone();
+  }
+  function direct(time, calm) {
+    const ours = settledRobot(time);
+    // Pull toward a hive for a few seconds around each tip.
+    let pull = 0,
+      pullX = 0;
+    if (!calm)
+      for (const tip of tips) {
+        const w = smooth((time - tip.t + 3.2) / 1.4) * (1 - smooth((time - tip.t - 1.6) / 1.4));
+        if (w > pull) {
+          pull = w;
+          pullX = hiveX[tip.side];
+        }
+      }
+    const aspect = camera.aspect;
+    // Narrow screens crop the people at the sides rather than shrink the field.
+    const fit = aspect < 1 ? 1.4 : aspect < 1.4 ? 1.12 : 1;
+    if (view.mode === "overhead") {
+      wantLook.set(0, 0, 2);
+      wantEye.set(0, 330 * fit, 70 * fit);
+    } else if (view.mode === "follow") {
+      // From the audience side, where nobody stands, a little toward the
+      // middle so the hive stays in the background.
+      wantLook.set(ours.x * 0.85, 9, ours.z * 0.85);
+      wantLook.lerp(new T.Vector3(pullX, 30, 0), pull * 0.4);
+      wantEye.set(clamp(ours.x * 0.7, -46, 46), 64 * fit, Math.max(ours.z, -20) + 96 * fit);
+    } else {
+      // Broadcast: the stands' view of the whole field.
+      wantLook.set(ours.x * 0.18, 10, 4 + ours.z * 0.08);
+      wantLook.lerp(new T.Vector3(pullX, 34, 0), pull * 0.55);
+      const dist = (calm ? 300 : 300 - 70 * pull) * fit;
+      wantEye.copy(wantLook).add(new T.Vector3(0.06, 0.6, 1).normalize().multiplyScalar(dist));
+    }
+    // Drag to orbit, wheel or pinch to zoom.
+    tmp.copy(wantEye).sub(wantLook);
+    const sph = new T.Spherical().setFromVector3(tmp);
+    sph.theta += view.yaw;
+    sph.phi = clamp(sph.phi - view.pitch, 0.12, 1.45);
+    sph.radius = clamp(sph.radius * view.zoom, 60, 700);
+    wantEye.copy(wantLook).add(tmp.setFromSpherical(sph));
+  }
+
+  // ---- Input ---------------------------------------------------------------
+  const pointers = new Map();
+  let pinch = 0,
+    touched = 0;
+  canvas.style.touchAction = "pan-y";
+  canvas.addEventListener("pointerdown", (e) => {
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    canvas.setPointerCapture(e.pointerId);
+    touched = performance.now();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const last = pointers.get(e.pointerId);
+    if (!last) return;
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      const [c, d] = [...pointers.values()];
+      const d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
+      if (pinch && d0) view.zoom = clamp((view.zoom * d0) / d1, 0.35, 2.2);
+      pinch = 1;
+    } else {
+      view.yaw -= (e.clientX - last[0]) * 0.006;
+      view.pitch += (e.clientY - last[1]) * 0.004;
+      view.pitch = clamp(view.pitch, -0.6, 0.9);
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    }
+    touched = performance.now();
+  });
+  const release = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = 0;
+  };
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.0012), 0.35, 2.2);
+      touched = performance.now();
+    },
+    { passive: false },
+  );
   box.prepend(canvas);
+
+  // ---- Draw ---------------------------------------------------------------
   let width = 0,
     height = 0;
-  function draw(t) {
+  const v = new T.Vector3(),
+    q = new T.Quaternion(),
+    prev = new T.Vector3();
+  const color = new T.Color(),
+    matrix = new T.Matrix4();
+  function draw(time, dt, { calm = false } = {}) {
     if (width !== box.clientWidth || height !== box.clientHeight) {
       width = box.clientWidth;
       height = box.clientHeight;
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      snap = true;
     }
-    hives3[1].rotation.x = hiveAngle(t, tips);
-    hives3[0].rotation.x = hiveAngle(t, redTips);
-    const pose = robotPose(t);
-    robot.model.position.copy(V(pose.x, pose.y));
-    robot.model.rotation.y = pose.yaw;
-    robot.spin(t - T.MathUtils.clamp(t - AUTO, 0, TELEOP - AUTO), pose.travel / inches);
-    otherTeams(bots3, t);
-    pieces(t, players.update(t), pose);
+    const frame = read.frame(time);
+    for (const side of ["red", "blue"]) hives[side].pivot.rotation.x = read.hive(side, time);
+    for (const [i, robot] of robots.entries()) {
+      const p = read.robot(i, time, poses[i]);
+      robot.model.position.set(p.x, 0, p.z);
+      robot.model.rotation.y = p.yaw;
+      robot.drive(calm ? { wheels: p.wheels } : p);
+    }
+    marker.position.set(poses[0].x, 0.12, poses[0].z);
+    const beat = calm ? 0 : 0.5 + 0.5 * Math.sin(performance.now() / 380);
+    ring.material.opacity = 0.65 + 0.3 * beat;
+    glow.material.opacity = 0.1 + 0.08 * beat;
 
-    // A slow push in from the stands. Hold the same side of the field so
-    // the audience can track blue even when the robot turns.
-    const focus = document.documentElement.classList.contains("calm")
-      ? 0
-      : loads.reduce((v, l) => v + smooth((t - l.pickup) / 2) - smooth((t - l.tip - 1) / 2), 0) / 2;
-    const center = new T.Vector3(4 + 17 * focus, 18 + 2 * focus, 6 + 12 * focus);
-    camera.position
-      .copy(center)
-      .addScaledVector(
-        direction,
-        Math.max(310, 455 / camera.aspect) * (1 - (camera.aspect < 1.5 ? 0.07 : 0.125) * focus),
-      );
-    camera.lookAt(center);
+    let n = 0;
+    for (const [id, m] of balls.entries()) {
+      read.ball(id, time, m.position);
+      read.spin(id, time, m.quaternion);
+      if (calm || n >= trail.instanceMatrix.count / TRAIL) continue;
+      // In flight: fast and off the ground.
+      read.ball(id, time - 1 / 30, prev);
+      const speed = prev.distanceTo(m.position) * 30;
+      if (speed < 70 || m.position.y < sizes[data.kinds[id]] + 3) continue;
+      color.set(colors[data.colors[id]]);
+      for (let k = 1; k <= TRAIL; k++) {
+        read.ball(id, time - k * 0.022, v);
+        const s = 1 - k / (TRAIL + 2);
+        matrix.makeScale(s, s, s).setPosition(v);
+        trail.setMatrixAt(n * TRAIL + k - 1, matrix);
+        trail.setColorAt(n * TRAIL + k - 1, color);
+      }
+      n++;
+    }
+    trail.count = n * TRAIL;
+    trail.instanceMatrix.needsUpdate = true;
+    if (trail.instanceColor) trail.instanceColor.needsUpdate = true;
+
+    people.update(time, frame, poses);
+
+    direct(time, calm);
+    const k = snap ? 1 : 1 - Math.exp(-dt * (performance.now() - touched < 400 ? 14 : 2.6));
+    eye.lerp(wantEye, k);
+    look.lerp(wantLook, k);
+    snap = false;
+    camera.position.copy(eye);
+    camera.lookAt(look);
     renderer.render(scene, camera);
-    return V(pose.x, pose.y, 20).project(camera);
+    const moving = eye.distanceTo(wantEye) > 0.05;
+
+    // Screen positions for the HTML labels, in -1..1.
+    const tag = v.set(poses[0].x, 19, poses[0].z).project(camera);
+    const hivePoints = {};
+    for (const side of ["red", "blue"]) {
+      const p = new T.Vector3(hiveX[side], hive.pivot + 30, 0).project(camera);
+      hivePoints[side] = { x: p.x, y: p.y };
+    }
+    return { tag: { x: tag.x, y: tag.y, z: tag.z }, hives: hivePoints, moving };
   }
-  return { draw };
+  return {
+    draw,
+    setView(mode) {
+      view.mode = mode;
+      view.yaw = view.pitch = 0;
+      view.zoom = 1;
+    },
+    get view() {
+      return view.mode;
+    },
+    snap() {
+      snap = true;
+    },
+  };
 }

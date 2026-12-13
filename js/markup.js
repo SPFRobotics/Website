@@ -31,7 +31,7 @@ function siteMarkup(page, { TEAM, MENU, ROSTER, SPONSORS }) {
   const flat = MENU.flatMap((item) => (Array.isArray(item[1]) ? item[1] : [item]));
   const header = `
   <div class="bar">
-    <a class="brand" href="index.html" aria-label="${esc(TEAM.name)}, home">${mark}<span>${esc(TEAM.name)}</span><small>${TEAM.number}</small></a>
+    <a class="brand" href="index.html" aria-label="${esc(TEAM.name)} ${TEAM.number}, home">${mark}<span>${esc(TEAM.name)}</span><small>${TEAM.number}</small></a>
     <button class="menu-btn" aria-expanded="false" aria-controls="nav"><span class="menu-bars" aria-hidden="true"></span>Menu</button>
     <nav id="nav" aria-label="Main">
       ${MENU.map(menuItem).join("\n      ")}
@@ -64,7 +64,7 @@ function siteMarkup(page, { TEAM, MENU, ROSTER, SPONSORS }) {
     const face = s.logo
       ? `<img src="images/sponsors/${esc(s.logo)}" alt="" style="--lw:${s.w || 70}" loading="lazy">`
       : `<b>${esc(s.name)}</b>`;
-    return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener" data-cell aria-label="${esc(s.name)}. ${esc(s.short)}. Opens their website.">
+    return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener" data-cell aria-label="${esc(s.name)}: ${esc(s.short)}. Visit their website (opens in a new tab).">
       <span class="front">${face}</span><span class="rear"><b>${esc(s.short)}</b><i>Visit</i></span>
     </a></li>`;
   }

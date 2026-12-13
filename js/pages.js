@@ -9,21 +9,27 @@ if ($("#comb"))
       top = Math.max(150, ...v.matches.map((m) => m.us));
     const cell = (m, i) =>
       `<button type="button" data-i="${i}" class="${m.result === "L" ? "loss" : ""}" style="--i:${i}" aria-label="${m.result === "W" ? "Won" : m.result === "L" ? "Lost" : "Tied"} ${m.us} to ${m.them}"><i style="--fill:${Math.round((m.us / top) * 100)}%"></i><span>${m.us}</span></button>`;
-    // honeycomb rows of 5, 4, 5, 4…
+    // Centred rows that alternate long and short (4, 3, 4…) interlock into a
+    // complete comb. Pick the widest row that uses every match exactly, so
+    // the last row is never left ragged.
+    const n = v.matches.length,
+      rowsFor = (w) => {
+        const sizes = [];
+        for (let left = n, k = 0; left > 0; k++)
+          left -= sizes[sizes.push(Math.min(left, k % 2 ? w - 1 : w)) - 1];
+        return sizes;
+      };
+    const exact = (w) => rowsFor(w).every((s, k) => s === (k % 2 ? w - 1 : w));
+    const width = n < 4 ? n : ([5, 4, 6].find(exact) ?? 5);
     let html = "",
-      inRow = 0,
-      row = 0;
-    v.matches.forEach((m, i) => {
-      const size = row % 2 ? 4 : 5;
-      if (!inRow && row % 2) html += '<span class="gap"></span>';
-      html += cell(m, i);
-      if (++inRow === size) {
-        if (row % 2) html += '<span class="gap"></span>';
-        inRow = 0;
-        row++;
-      }
-    });
+      i = 0;
+    for (const size of rowsFor(width)) {
+      html += '<div class="row">';
+      for (let k = 0; k < size; k++, i++) html += cell(v.matches[i], i);
+      html += "</div>";
+    }
     comb.innerHTML = html;
+    comb.style.setProperty("--cols", width);
     const idle =
       "Each cell is one match, filled with honey to our alliance’s score. Pick one for the story.";
     const tell = (m) => {
