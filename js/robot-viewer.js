@@ -8,12 +8,9 @@ import {
   launchers,
   exitDirection,
   FEED,
-  lime,
   rampPoint,
 } from "./cad.js";
 import { createFx } from "./tour-fx.js";
-import { hiveStructure } from "./arena.js";
-import { hive as hiveSize } from "./match-sim.js";
 
 const wheels = ["wheelFrontLeft", "wheelRearLeft", "wheelFrontRight", "wheelRearRight"];
 // Camera for each chapter: azimuth, elevation, distance, target, highlighted parts.
@@ -288,189 +285,6 @@ function flowerModel() {
   return group;
 }
 
-// The camera chapter: first the Limelight itself, then a view from behind
-// the robot as it reads the AprilTag under a hive cell. The hive is placed
-// where the Limelight points: it faces the robot's left, tilted up.
-const SCAN = {
-  // Hold on the camera for `look` seconds once the camera gets there,
-  // then round behind the robot; the times below count from `turn`.
-  look: 2.4,
-  turn: 1.6,
-  flight: 1.7,
-  // The cone opens, the scan line sweeps twice, then the tag locks.
-  cone: [3.5, 3.95],
-  sweep: [3.95, 5.4],
-  lock: 5.5,
-  // Then it fires: nectar first, then pollen, into the cell's opening.
-  shots: [
-    ["nectar", 6.3],
-    ["pollen", 7.2],
-  ],
-  air: 1.2,
-  drop: 0.45,
-  // Everything has happened by now (the still frame for calm).
-  end: 9.2,
-  // Over the shoulder: behind the robot's right side, looking up past
-  // the camera at the tag.
-  shot: [112, 2, 3.4, [-0.35, 0.86, -0.083]],
-};
-const lens = lime.center.clone().addScaledVector(lime.out, 0.009),
-  tagCenter = lens.clone().addScaledVector(lime.out, 0.78),
-  TAG = 0.1;
-// An AprilTag-style marker: a white margin, a black border and a 6 x 6
-// grid of bits (an arbitrary pattern, not a real tag family code).
-function tagTexture() {
-  const bits = ["100110", "011010", "110001", "001101", "101011", "010110"];
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 10;
-  const g = canvas.getContext("2d");
-  g.fillStyle = "#fff";
-  g.fillRect(0, 0, 10, 10);
-  g.fillStyle = "#000";
-  g.fillRect(1, 1, 8, 8);
-  g.fillStyle = "#fff";
-  bits.forEach((row, y) => [...row].forEach((b, x) => b === "1" && g.fillRect(x + 2, y + 2, 1, 1)));
-  const texture = new T.CanvasTexture(canvas);
-  texture.magFilter = texture.minFilter = T.NearestFilter;
-  texture.colorSpace = T.SRGBColorSpace;
-  return texture;
-}
-// The hive from the match field, in metres, with the blue hive's raised
-// cell carrying the tag on its underside. The whole structure is moved so
-// that tag sits on the Limelight's line of sight.
-function hiveModel() {
-  const { group: field, hives } = hiveStructure(1, true);
-  field.scale.setScalar(0.0254);
-  // Turned so the robot stands in front of the raised cell, along the arm,
-  // the way robots line up to shoot in a match.
-  field.rotation.y = Math.PI / 2;
-  hives.blue.pivot.rotation.x = -hiveSize.tilt;
-  hives.red.pivot.rotation.x = hiveSize.tilt;
-  const tag = new T.Mesh(
-    new T.PlaneGeometry(TAG * 1.25, TAG * 1.25).scale(39.37, 39.37, 1),
-    new T.MeshStandardMaterial({ map: tagTexture(), roughness: 0.8 }),
-  );
-  tag.rotation.x = Math.PI / 2;
-  tag.position.y = -hiveSize.h - 0.4;
-  hives.blue.cells[0].add(tag);
-  const group = new T.Group();
-  group.add(field);
-  group.updateMatrixWorld(true);
-  const at = tag.getWorldPosition(new T.Vector3());
-  const goal = lens.clone().addScaledVector(lime.out, (at.y - lens.y) / lime.out.y);
-  group.position.copy(goal).sub(at);
-  group.updateMatrixWorld(true);
-  group.visible = false;
-  // The raised cell's opening (its upper face toward the robot) and where
-  // a ball comes to rest inside it, in world metres per kind.
-  const cell = hives.blue.cells[0],
-    { h, d } = hiveSize;
-  const mouth = cell.localToWorld(V3(0, h / 2 + 1, d * 1.16 + 1)),
-    rest = {};
-  for (const kind of kinds)
-    rest[kind] = cell.localToWorld(V3(kind === "pollen" ? -4 : 4, -h + 0.35 + radii[kind] / 0.0254, 0));
-  return { group, tag, mouth, rest };
-}
-// The camera's view of the tag: a cone from the lens, a sweeping scan line
-// and corner brackets that close in when the tag is found.
-function scanModel(tag) {
-  const center = tag.getWorldPosition(new T.Vector3()),
-    turn = tag.getWorldQuaternion(new T.Quaternion());
-  const group = new T.Group(),
-    green = "#6dffa8";
-  const corners = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([u, v]) => new T.Vector3(u * TAG * 0.62, v * TAG * 0.62, 0).applyQuaternion(turn).add(center));
-  const conePositions = [];
-  corners.forEach((c, i) =>
-    conePositions.push(...lens.toArray(), ...c.toArray(), ...corners[(i + 1) % 4].toArray()),
-  );
-  const coneGeometry = new T.BufferGeometry();
-  coneGeometry.setAttribute("position", new T.Float32BufferAttribute(conePositions, 3));
-  const coneFill = new T.Mesh(
-    coneGeometry,
-    new T.MeshBasicMaterial({
-      color: green,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
-    }),
-  );
-  const edges = new T.LineSegments(
-    new T.BufferGeometry().setFromPoints(corners.flatMap((c) => [lens, c])),
-    new T.LineBasicMaterial({ color: green, transparent: true, opacity: 0, depthTest: false }),
-  );
-  edges.renderOrder = 5;
-  // The scan line lives in the tag's plane.
-  const sweep = new T.Mesh(
-    new T.PlaneGeometry(TAG * 1.35, TAG * 0.06),
-    new T.MeshBasicMaterial({
-      color: green,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-    }),
-  );
-  const local = new T.Group();
-  local.position.copy(center);
-  local.quaternion.copy(turn);
-  local.add(sweep);
-  sweep.position.z = 0.002;
-  // Corner brackets.
-  const b = TAG * 0.7,
-    l = TAG * 0.22,
-    points = [];
-  for (const [u, v] of [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ])
-    points.push(
-      u * b,
-      v * b,
-      0.003,
-      u * (b - l),
-      v * b,
-      0.003,
-      u * b,
-      v * b,
-      0.003,
-      u * b,
-      v * (b - l),
-      0.003,
-    );
-  const bracketGeometry = new T.BufferGeometry();
-  bracketGeometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
-  const brackets = new T.LineSegments(
-    bracketGeometry,
-    new T.LineBasicMaterial({ color: green, transparent: true, opacity: 0, depthTest: false }),
-  );
-  brackets.renderOrder = 6;
-  // A green wash over the tag once it is found.
-  const found = new T.Mesh(
-    new T.PlaneGeometry(TAG * 1.25, TAG * 1.25),
-    new T.MeshBasicMaterial({
-      color: green,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-    }),
-  );
-  found.position.z = 0.0015;
-  local.add(brackets, found);
-  group.add(coneFill, edges, local);
-  group.visible = false;
-  return { group, coneFill, edges, sweep, brackets, found };
-}
-
 function floor() {
   const group = new T.Group();
   const catcher = new T.Mesh(
@@ -584,36 +398,6 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   const flower = flowerModel(),
     stack = Array.from({ length: FLOWER.balls }, () => ball("pollen"));
   scene.add(flower, ...stack);
-  const hive = hiveModel();
-  scene.add(hive.group);
-  hive.group.updateMatrixWorld(true);
-  const scan = scanModel(hive.tag);
-  scene.add(scan.group);
-  let scanned = false,
-    lookTime = 0;
-  // The camera chapter's hive, cone, scan line and lock, at time t.
-  function updateScan(t) {
-    const on = chapter === "camera";
-    scan.group.visible = on;
-    if (!on) hive.group.visible = false;
-    if (!on) return;
-    const k = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
-    hive.group.visible = scanned && t > SCAN.turn - 0.2;
-    const cone = k(...SCAN.cone),
-      locked = k(SCAN.lock, SCAN.lock + 0.35);
-    scan.coneFill.material.opacity = 0.07 * cone + 0.05 * locked;
-    scan.edges.material.opacity = 0.75 * cone;
-    // Two passes down the tag, then the line fades.
-    const [a, b] = SCAN.sweep,
-      p = (Math.min(Math.max(t - a, 0), b - a) / (b - a)) * 2;
-    scan.sweep.position.y = TAG * 0.62 * (1 - 2 * (p % 1 || (p >= 2 ? 1 : 0)));
-    scan.sweep.material.opacity = t > a && t < b ? 0.85 : 0;
-    // The brackets snap in from wide, then pulse gently.
-    scan.brackets.material.opacity = locked * (0.75 + 0.25 * Math.sin(t * 5));
-    scan.found.material.opacity = locked * (0.3 + 0.12 * Math.sin(t * 5));
-    const s = 1 + 0.6 * (1 - locked) ** 2;
-    scan.brackets.scale.set(s, s, 1);
-  }
   // A dashed route for each piece: they share the intake and the lift,
   // then split to their own launchers.
   const routes = kinds.map((kind) => {
@@ -710,48 +494,6 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     const loop = loops[chapter];
     open.pollen = open.nectar = 0;
     flower.visible = !!loop?.flower;
-    if (chapter === "camera") {
-      // After the lock, each piece leaves its launcher, arcs over and drops
-      // in through the opening.
-      const t = calm() ? SCAN.end : chapterTime;
-      for (const [kind, at] of SCAN.shots) {
-        const mesh = balls[kind],
-          age = t - at;
-        if (age < 0) {
-          hide(mesh);
-          mesh.userData.fired = false;
-          continue;
-        }
-        const from = piecePosition(1, kind);
-        let position;
-        if (age < SCAN.air) {
-          // A curve that leaves steeply up and comes down into the opening.
-          const s = age / SCAN.air,
-            peak = V3(
-              (from.x + hive.mouth.x) / 2,
-              Math.max(from.y, hive.mouth.y) + 0.18,
-              (from.z + hive.mouth.z) / 2,
-            );
-          position = from
-            .clone()
-            .multiplyScalar((1 - s) ** 2)
-            .addScaledVector(peak, 2 * s * (1 - s))
-            .addScaledVector(hive.mouth, s * s);
-        } else {
-          const s = Math.min(1, (age - SCAN.air) / SCAN.drop);
-          position = hive.mouth.clone().lerp(hive.rest[kind], s);
-          position.y = hive.mouth.y + (hive.rest[kind].y - hive.mouth.y) * s * s;
-        }
-        if (!calm() && !mesh.userData.fired) {
-          mesh.userData.fired = true;
-          fx.launch(kind, from);
-          kick = 1;
-        }
-        show(mesh, 1);
-        roll(mesh, kind, position, contact.set(0, 1, 0));
-      }
-      return;
-    }
     if (loop?.flower) {
       // Calm: a still frame, driven in with the bottom ball partway out.
       const t = calm() ? FLOWER.pull + 0.3 : chapterTime % loop.period;
@@ -842,21 +584,6 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     mech.wheels[1] -= w;
     mech.wheels[2] -= w;
     placeBalls();
-    // Camera: after the close-up, fly behind the robot to watch it scan.
-    // The close-up only counts once the camera has arrived on the Limelight.
-    if (chapter === "camera" && !scanned && !still) {
-      if (flight) chapterTime = 0;
-      else if (playing) lookTime += dt;
-    }
-    if (chapter === "camera" && !scanned && !still && lookTime > SCAN.look) {
-      scanned = true;
-      // The rest of the sequence is timed from here.
-      chapterTime = SCAN.turn;
-      // The whole robot comes back, so it reads as the robot doing the scan.
-      robot.isolate([], true);
-      frame(SCAN.flight);
-    }
-    updateScan(still ? SCAN.lock + 1 : chapterTime);
     // Flower: drive in and back out. Elsewhere, ease back to the centre.
     const z = robot.model.position.z,
       goal = (1 - drive) * FLOWER.away,
@@ -1008,7 +735,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
           };
   }
   function frame(length) {
-    const shot = chapter === "camera" && scanned ? SCAN.shot : shots[chapter];
+    const shot = shots[chapter];
     // Take the short way round, however far the robot has been spun.
     az = shot[0] + 360 * Math.round((theta - shot[0]) / 360);
     [, el, distance] = shot;
@@ -1022,11 +749,8 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     wake();
     chapter = id;
     chapterTime = 0;
-    // Calm: skip straight to the view of the tag being read.
-    scanned = calm();
-    lookTime = 0;
     chosen = [];
-    robot.isolate(scanned ? [] : shots[id][4], !calm());
+    robot.isolate(shots[id][4], !calm());
     if (revealed) fx.setChapter(id);
     stage.classList.toggle("exploring", id === "explore");
     if (id === "explore") hint.hidden = false;

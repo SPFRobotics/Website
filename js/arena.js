@@ -55,10 +55,8 @@ function kit(aniso = 1) {
 
 // The hive frame and both hives, in field inches. The robot tour shows the
 // same structure on its own. Hives: a pivot group per side, one group per
-// cell, which the match tips. sideOpening: open each cell on its upper
-// outer face, as on the real field, instead of on top (the match physics
-// still uses the box open on top).
-export function hiveStructure(aniso = 1, sideOpening = false) {
+// cell, which the match tips.
+export function hiveStructure(aniso = 1) {
   const { M, mesh, at, beam, canvasTex } = kit(aniso);
   const group = new T.Group();
   // ---- Hive frame: matches the physics colliders exactly ---------------
@@ -154,10 +152,9 @@ export function hiveStructure(aniso = 1, sideOpening = false) {
         });
       }
       hex.forEach(([z, y]) => c.add(beam(at(-w, y, z), at(w, y, z), 0.45, wall, true)));
-      // Clear panels on every face but the opening.
-      const opening = sideOpening ? (cz > 0 ? 4 : 0) : 5;
+      // Clear panels on every face but the open top.
       hex.forEach(([z0, y0], i) => {
-        if (i === opening) return;
+        if (i === 5) return;
         const [z1, y1] = hex[(i + 1) % 6];
         const length = Math.hypot(z1 - z0, y1 - y0),
           panel = mesh(new T.PlaneGeometry(2 * w, length), clear, at(0, (y0 + y1) / 2, (z0 + z1) / 2), {

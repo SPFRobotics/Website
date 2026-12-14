@@ -285,7 +285,7 @@ const tints = {
 // Draw the Limelight 3A in its place: dark face, bronze sides, lens, LEDs
 // and the name. Its pose was measured from the export: 72 x 48 x 17 mm,
 // tilted up and facing the robot's left side.
-export const lime = {
+const lime = {
   center: new T.Vector3(0.0098, 0.3622, -0.0833),
   right: new T.Vector3(0, 0, 1),
   up: new T.Vector3(0.759, 0.652, 0),
