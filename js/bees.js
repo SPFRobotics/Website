@@ -29,7 +29,7 @@ const Bees = (() => {
   );
 
   const fit = () => {
-    dpr = Math.min(2, devicePixelRatio || 1);
+    dpr = rrPixels(2);
     W = innerWidth;
     H = innerHeight;
     cv.width = W * dpr;

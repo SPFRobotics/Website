@@ -180,7 +180,7 @@ export function setupTour(box, url, near, calm) {
   near(stage, async () => {
     // Phones get the light photo tour, and so do browsers saving data.
     const net = navigator.connection,
-      phone = matchMedia("(max-width: 700px)").matches;
+      phone = window.RR_PHONE || matchMedia("(max-width: 700px)").matches;
     if (!url || phone || net?.saveData || /2g/.test(net?.effectiveType ?? "")) return fallback();
     try {
       const { createViewer } = await import("./robot-viewer.js");

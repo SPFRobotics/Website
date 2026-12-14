@@ -901,7 +901,7 @@
     ]) {
       const r = c.getBoundingClientRect();
       if (!r.width) continue;
-      c.width = r.width * Math.min(2, devicePixelRatio || 1);
+      c.width = r.width * rrPixels(2);
       c.height = (c.width * H) / W;
       f.draw();
     }

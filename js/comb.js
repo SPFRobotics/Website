@@ -134,7 +134,7 @@ function LiveComb(
     W = host.clientWidth;
     H = host.clientHeight;
     VH = sticky ? Math.min(innerHeight, H) : H + below;
-    const d = Math.min(innerWidth > 1700 ? 1.5 : 2, devicePixelRatio || 1);
+    const d = rrPixels(innerWidth > 1700 ? 1.5 : 2);
     cv.width = W * d;
     cv.height = VH * d;
     cv.style.height = `${VH}px`;

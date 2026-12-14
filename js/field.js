@@ -84,8 +84,10 @@ export async function createField(box, data, urls) {
     "A simulated BIOBUZZ match. Team 17670 is the blue robot with the honey ring around it.",
   );
   canvas.setAttribute("role", "img");
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.shadowMap.enabled = true;
+  // The phone view (js/device.js) draws at one pixel per CSS pixel and skips the shadows.
+  const phone = window.RR_PHONE === true;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1 : 1.5));
+  renderer.shadowMap.enabled = !phone;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
   scene.background = new T.Color("#171c33");

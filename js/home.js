@@ -42,7 +42,7 @@
       css = getComputedStyle(h1),
       size = parseFloat(css.fontSize);
     if (!box.width) return;
-    d = Math.min(2, devicePixelRatio || 1);
+    d = rrPixels(2);
     W = box.width;
     H = box.height;
     rad = Math.max(4, size * 0.075);

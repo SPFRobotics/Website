@@ -1,0 +1,94 @@
+/* Phone view (js/device.js). Every rule for the phone view sits under html[data-device="phone"],
+   so the computer view never changes. The first part styles the "Computer or phone?" question and
+   the footer switch, which both views use. */
+
+/* ---------- The question on the first visit ---------- */
+.device-ask { margin: auto; width: min(560px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 26px; background: var(--white); color: var(--ink); box-shadow: 0 30px 80px rgba(18, 20, 79, .45); overflow: auto; }
+.device-ask::backdrop { background: rgba(18, 20, 79, .72); }
+.device-ask[open] { animation: ask-in .32s var(--out); }
+@keyframes ask-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+.device-ask form { padding: 34px clamp(22px, 5vw, 40px) 30px; text-align: center; }
+.device-ask img { margin: 0 auto 14px; width: 54px; height: 54px; }
+.device-ask h2 { font-size: clamp(1.4rem, 4.6vw, 1.85rem); }
+.device-ask p { margin: 10px auto 0; color: var(--soft); font-size: 1rem; max-width: 40ch; }
+.device-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 26px; }
+.device-pick button { display: grid; justify-items: center; gap: 6px; padding: 22px 14px 20px; border-radius: 18px; background: var(--mist); border: 2px solid transparent; transition: background .15s, border-color .15s, transform .15s; }
+.device-pick button:hover { background: var(--honey-pale); border-color: var(--honey); }
+.device-pick button:active { transform: scale(.97); }
+.device-pick svg { width: 40px; height: 40px; color: var(--royal); }
+.device-pick b { font: 600 1.08rem var(--head); color: var(--royal); }
+.device-pick small { font-size: .86rem; line-height: 1.35; color: var(--soft); }
+@media (max-width: 420px) { .device-pick { grid-template-columns: 1fr; } .device-pick button { grid-template-columns: 40px 1fr; justify-items: start; text-align: left; column-gap: 14px; padding: 16px; } .device-pick svg { grid-row: 1 / 3; align-self: center; } }
+
+/* ---------- Footer switch (both views) ---------- */
+.view-btn { display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 12px; border-radius: 99px; background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; }
+.view-btn:hover { background: rgba(255, 255, 255, .22); }
+.view-btn svg { width: 22px; height: 22px; }
+
+/* ================= Phone view ================= */
+html[data-device="phone"] {
+  --pad: 18px; --gap: 64px; --tabs: calc(62px + env(safe-area-inset-bottom));
+  scroll-padding-top: 70px; scroll-padding-bottom: var(--tabs);
+  -webkit-tap-highlight-color: transparent;
+}
+[data-device="phone"] body { padding-bottom: var(--tabs); font-size: 1rem; }
+[data-device="phone"] a, [data-device="phone"] button { touch-action: manipulation; }
+[data-device="phone"] h1 { font-size: clamp(1.9rem, 8.6vw, 2.6rem); }
+[data-device="phone"] h2 { font-size: clamp(1.4rem, 6.2vw, 1.8rem); }
+[data-device="phone"] p { max-width: none; }
+
+/* Header: just the name. Pages live in the tab bar. */
+[data-device="phone"] .top { padding-top: env(safe-area-inset-top); }
+[data-device="phone"] .bar { padding: 9px var(--pad); justify-content: center; }
+[data-device="phone"] .brand .mark { width: 34px; height: 34px; }
+[data-device="phone"] .brand span { font-size: .95rem; }
+[data-device="phone"] .menu-btn, [data-device="phone"] #nav, [data-device="phone"] .trail { display: none !important; }
+[data-device="phone"] .top.moved { box-shadow: 0 1px 0 var(--line); }
+
+/* Tab bar */
+.tabbar { display: none; }
+[data-device="phone"] .tabbar {
+  position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr);
+  height: var(--tabs); padding-bottom: env(safe-area-inset-bottom); background: var(--white); border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 24px rgba(18, 20, 79, .08);
+}
+[data-device="phone"] .tabbar > * { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--soft); font: 600 .7rem/1 var(--body); text-decoration: none; }
+[data-device="phone"] .tabbar svg { width: 24px; height: 24px; transition: transform .2s var(--pop); }
+[data-device="phone"] .tabbar [aria-current], [data-device="phone"] .tabbar .on, [data-device="phone"] .tabbar [aria-expanded="true"] { color: var(--royal); }
+[data-device="phone"] .tabbar [aria-current]::before, [data-device="phone"] .tabbar .on::before { content: ""; position: absolute; top: 0; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--honey); }
+[data-device="phone"] .tabbar > :active svg { transform: scale(.86); }
+
+/* "More" sheet */
+.msheet { position: fixed; inset: 0; z-index: 70; }
+.msheet-back { position: absolute; inset: 0; background: rgba(18, 20, 79, .5); opacity: 0; transition: opacity .22s; }
+.msheet-card { position: absolute; left: 0; right: 0; bottom: 0; max-height: 85dvh; overflow: auto; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--white); border-radius: 22px 22px 0 0; transform: translateY(100%); transition: transform .26s var(--out); }
+.msheet.open .msheet-back { opacity: 1; } .msheet.open .msheet-card { transform: none; }
+.msheet-grip { display: block; width: 40px; height: 5px; margin: 2px auto 12px; border-radius: 9px; background: var(--line); }
+.msheet-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.msheet-links a { display: flex; align-items: center; min-height: 56px; padding: 12px 16px; border-radius: 14px; background: var(--mist); color: var(--ink); text-decoration: none; }
+.msheet-links a[aria-current] { background: var(--honey-pale); color: var(--royal); box-shadow: inset 0 0 0 2px var(--honey); }
+.msheet-links a:active { background: var(--honey-pale); }
+.msheet-switch, .msheet-close { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 10px; border-radius: 14px; font-weight: 700; }
+.msheet-switch { background: var(--royal); color: var(--white); } .msheet-switch svg { width: 22px; }
+.msheet-close { background: none; color: var(--soft); margin-top: 4px; }
+
+/* Page layout: one column, rounded, big tap targets. */
+[data-device="phone"] .wrap { padding-inline: var(--pad); }
+[data-device="phone"] .btns { display: grid; grid-template-columns: 1fr; gap: 10px; }
+[data-device="phone"] .btns .btn { justify-content: center; }
+[data-device="phone"] .btn { --cut: 0px; border-radius: 14px; padding: 15px 22px; min-height: 50px; }
+[data-device="phone"] .btn:hover, [data-device="phone"] .btn.small:hover { padding-inline: 22px; }
+[data-device="phone"] .btn:active { transform: scale(.98); }
+[data-device="phone"] .btn.small { padding: 12px 18px; min-height: 44px; }
+[data-device="phone"] .head .wrap { padding-block: 30px 44px; }
+[data-device="phone"] .hero h1 { white-space: normal; width: auto; }
+[data-device="phone"] .hero .btns { justify-self: stretch; width: 100%; }
+
+/* Footer: the tab bar already has the pages. */
+[data-device="phone"] footer nav { display: none; }
+[data-device="phone"] .foot { grid-template-columns: 1fr; gap: 22px; padding: 36px var(--pad) 28px; }
+[data-device="phone"] .foot-do { width: 100%; }
+[data-device="phone"] .foot-do > a { padding-block: 8px; }
+
+/* No hover-only effects on touch. */
+@media (hover: none) { [data-device="phone"] .btn:hover { background: var(--honey); } [data-device="phone"] .btn.blue:hover { background: var(--royal); } }
