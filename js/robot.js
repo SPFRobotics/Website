@@ -2,7 +2,6 @@
 const views = [
   {
     id: "full",
-    word: "17670",
     photo: 0,
     label: "Full robot",
     title: "From floor to hive",
@@ -10,7 +9,6 @@ const views = [
   },
   {
     id: "wedges",
-    word: "Guide",
     photo: 2,
     label: "Wedges",
     title: "Guide it in",
@@ -18,7 +16,6 @@ const views = [
   },
   {
     id: "intake",
-    word: "Grip",
     photo: 1,
     label: "Intake",
     title: "Grip the ball",
@@ -26,7 +23,6 @@ const views = [
   },
   {
     id: "transfer",
-    word: "Sort",
     photo: 3,
     label: "Transfer",
     title: "Sort by size",
@@ -34,7 +30,6 @@ const views = [
   },
   {
     id: "launcher",
-    word: "Launch",
     photo: 4,
     label: "Launcher",
     title: "Wait, then fire",
@@ -42,15 +37,13 @@ const views = [
   },
   {
     id: "flower",
-    word: "Catch",
     photo: 0,
     label: "Flower ramp",
-    title: "Catch from a flower",
-    text: "Two servos lower a ramp from the top of the robot. We drive into a flower, its balls drop onto the ramp and roll into the robot, and the ramp folds back up.",
+    title: "Empty a flower",
+    text: "A flower holds a stack of pollen that only comes out of the bottom. Two servos swing our ramp down in front of the robot, and we drive in until it slides under the flower's middle ring. The intake pulls the balls out one at a time while the stack drops, then we back out and the ramp swings up.",
   },
   {
     id: "camera",
-    word: "Aim",
     photo: 5,
     label: "Camera",
     title: "Find the target",
@@ -58,7 +51,6 @@ const views = [
   },
   {
     id: "hubs",
-    word: "Think",
     photo: 6,
     label: "Hubs",
     title: "Run the robot",
@@ -66,7 +58,6 @@ const views = [
   },
   {
     id: "drive",
-    word: "Slide",
     photo: 7,
     label: "Drive",
     title: "Slide sideways",
@@ -74,7 +65,6 @@ const views = [
   },
   {
     id: "explore",
-    word: "Explore",
     photo: 0,
     label: "Look around",
     title: "Your turn",
@@ -88,18 +78,6 @@ export function setupTour(box, url, near, calm) {
   const play = box.querySelector("#follow"),
     help = box.querySelector(".tour-help");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  // A huge word for each chapter, behind the robot.
-  let word = null;
-  function headline(text) {
-    word?.classList.add("out");
-    const old = word;
-    setTimeout(() => old?.remove(), 900);
-    word = document.createElement("span");
-    word.className = "word";
-    word.setAttribute("aria-hidden", "true");
-    word.textContent = text;
-    stage.prepend(word);
-  }
   let index = -1,
     viewer,
     photo,
@@ -137,7 +115,6 @@ export function setupTour(box, url, near, calm) {
     index = i;
     steps.forEach((step, n) => step.classList.toggle("is-active", n === i));
     stage.dataset.chapter = views[i].id;
-    headline(views[i].word);
     photo?.(views[i].photo);
     viewer?.setChapter(views[i].id);
     label();
@@ -201,9 +178,10 @@ export function setupTour(box, url, near, calm) {
   }
   select(Math.max(0, index));
   near(stage, async () => {
-    // Respect browser data-saving preferences.
-    const net = navigator.connection;
-    if (!url || net?.saveData || /2g/.test(net?.effectiveType ?? "")) return fallback();
+    // Phones get the light photo tour, and so do browsers saving data.
+    const net = navigator.connection,
+      phone = matchMedia("(max-width: 700px)").matches;
+    if (!url || phone || net?.saveData || /2g/.test(net?.effectiveType ?? "")) return fallback();
     try {
       const { createViewer } = await import("./robot-viewer.js");
       viewer = await createViewer(stage, url, {

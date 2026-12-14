@@ -125,7 +125,7 @@
       { threshold: 0.5 },
     ).observe(pic);
 
-  // ---------- "We're a hive": 15 of us, our logo and three spare cells make one perfect hexagon ----------
+  // ---------- "We're a hive": 15 of us, our logo and three bees make one perfect hexagon ----------
   const box = $("#faces"),
     people = [...ROSTER],
     spare = { "0,0": 1, "2,4": 1, "4,0": 1 },
@@ -144,7 +144,7 @@
           ? `<span class="logo">${markSVG()}</span>`
           : p
             ? `<span data-who="${esc(p.name)}, ${esc(p.role)}"><img src="images/team/${p.photo}.webp" width="600" height="693" alt="" loading="lazy"></span>`
-            : '<span class="spare"></span>';
+            : `<span class="spare">${BEE_SVG}</span>`;
     }
     html += "</div>";
   });

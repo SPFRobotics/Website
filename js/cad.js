@@ -285,7 +285,7 @@ const tints = {
 // Draw the Limelight 3A in its place: dark face, bronze sides, lens, LEDs
 // and the name. Its pose was measured from the export: 72 x 48 x 17 mm,
 // tilted up and facing the robot's left side.
-const lime = {
+export const lime = {
   center: new T.Vector3(0.0098, 0.3622, -0.0833),
   right: new T.Vector3(0, 0, 1),
   up: new T.Vector3(0.759, 0.652, 0),
@@ -411,36 +411,49 @@ function limelight() {
   return group;
 }
 
-// The flower ramp: a plate across the top front, hinged along its lower
-// front edge. Folded, it stands up and back as in the export; lowered, it
-// swings forward and down until it slopes gently back into the robot, so
-// balls dropped from a flower roll in. Measured from the export.
+// The flower ramp: a perforated plate held across the top front by two
+// arms. Two servos at the arms' feet swing the whole assembly forward and
+// down, so the plate lies low in front of the robot, under a flower's
+// middle ring, and the balls are pulled out across it into the intake.
+// Measured from the export.
 const ramp = {
+  // The plate's box: centre, then each axis with its half-size.
   center: new T.Vector3(-0.0056, 0.3678, 0.1468),
   axes: [
     [new T.Vector3(1, 0, 0), 0.158],
     [new T.Vector3(0, 0.564, 0.826), 0.025],
     [new T.Vector3(-0.008, -0.826, 0.564), 0.044],
   ],
-  axle: new T.Vector3(0, 0.3414, 0.1648),
+  // The two upright arms, as [min, max] boxes.
+  arms: [
+    [new T.Vector3(-0.164, 0.136, 0.123), new T.Vector3(-0.158, 0.369, 0.161)],
+    [new T.Vector3(0.147, 0.136, 0.123), new T.Vector3(0.153, 0.369, 0.161)],
+  ],
+  // The servos' shaft.
+  axle: new T.Vector3(0, 0.148, 0.137),
+  // The plate's front face: from its lower edge, up and back.
+  edge: new T.Vector3(0, 0.3414, 0.1648),
+  along: new T.Vector3(0, 0.826, -0.564),
+  normal: new T.Vector3(0, 0.564, 0.826),
   length: 0.072,
-  // The plate leaves the hinge at 124 degrees (up and back) when folded.
-  folded: Math.atan2(0.826, -0.564),
-  lowered: 1.73,
+  lowered: T.MathUtils.degToRad(127),
 };
-// A point on the lowered ramp's top face: s from 0 at the hinge to 1 at the
-// free end, lifted by the ball's radius.
+// A ball resting on the lowered plate: s from 0 at the end nearest the
+// robot to 1 at the free end.
 export function rampPoint(s, kind) {
-  const a = ramp.folded - ramp.lowered,
-    lift = radii[kind] + 0.003;
-  return new T.Vector3(
-    0,
-    ramp.axle.y + Math.sin(a) * ramp.length * s + Math.cos(a) * lift,
-    ramp.axle.z + Math.cos(a) * ramp.length * s - Math.sin(a) * lift,
-  );
+  const p = ramp.edge
+    .clone()
+    .addScaledVector(ramp.along, ramp.length * s)
+    // Lowered, the plate's back face is on top.
+    .addScaledVector(ramp.normal, -0.016 - radii[kind])
+    .sub(ramp.axle)
+    .applyAxisAngle(new T.Vector3(1, 0, 0), ramp.lowered)
+    .add(ramp.axle);
+  p.x = 0;
+  return p;
 }
-// Move the ramp's triangles out of the frame onto their own axle. Whole
-// connected pieces only, so the side arms it sits between stay put.
+// Move the plate's and arms' triangles out of the frame onto the servos'
+// axle. Whole connected pieces only, so nothing around them is torn.
 function splitRamp(model) {
   const frame = model.getObjectByName("frame");
   if (!frame) return null;
@@ -453,7 +466,11 @@ function splitRamp(model) {
   model.add(part);
   axle.updateMatrixWorld(true);
   const d = new T.Vector3();
-  const inside = (p) => ramp.axes.every(([a, e]) => Math.abs(d.subVectors(p, ramp.center).dot(a)) < e);
+  const inside = (p) =>
+    ramp.axes.every(([a, e]) => Math.abs(d.subVectors(p, ramp.center).dot(a)) < e) ||
+    ramp.arms.some(
+      ([lo, hi]) => p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y && p.z > lo.z && p.z < hi.z,
+    );
   frame.traverse((m) => {
     if (!m.isMesh || !m.geometry.index) return;
     const g = m.geometry,
@@ -690,7 +707,7 @@ export async function loadRobot(url, options = {}) {
       hovered = names;
       paint(0);
     },
-    // 0 = folded as in the CAD, 1 = lowered to catch from a flower.
+    // 0 = upright as in the CAD, 1 = lowered to take from a flower.
     setRamp(t) {
       if (rampAxle) rampAxle.rotation.x = ramp.lowered * t;
     },
@@ -796,11 +813,13 @@ export function piecePosition(u, kind) {
     l = launchers[kind];
   if (u < FEED) return feeds[kind].getPoint(Math.max(0, u / FEED));
   const radius = l.r + r - squeeze;
-  const angle = Math.PI * (1.5 - 0.58 * Math.min(1, (u - FEED) / (1 - FEED)));
+  // Under the wheel and up its far side, leaving away from the hubs.
+  const angle = Math.PI * (1.5 - 0.42 * Math.min(1, (u - FEED) / (1 - FEED)));
   return vector(l.x + radius * Math.cos(angle), l.y + radius * Math.sin(angle), l.z);
 }
-// Direction of travel as the ball leaves the launcher (robot coordinates).
-export const exitDirection = vector(Math.sin(0.08 * Math.PI), Math.cos(0.08 * Math.PI), 0);
+// Direction of travel as the ball leaves the launcher (robot coordinates):
+// steeply up, leaning toward the robot's left, away from the Control Hubs.
+export const exitDirection = vector(-Math.sin(0.08 * Math.PI), Math.cos(0.08 * Math.PI), 0);
 
 export function gamePiece(kind, detailed = false, color = kind === "pollen" ? "#ffcc15" : "#2160ff") {
   const mat = new T.MeshStandardMaterial({

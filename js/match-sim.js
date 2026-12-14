@@ -5,7 +5,7 @@
 // World coordinates match the Three.js scene: inches, Y up, X from the red
 // wall (-72) to the blue wall (+72), Z from the far wall (-72) to the audience
 // (+72). Robot yaw 0 faces the audience; the launcher fires out of the robot's
-// right side (local +X), steeply upward.
+// left side (local -X, away from the Control Hubs), steeply upward.
 import { piecePosition, launchers, radii, squeeze } from "./cad.js";
 
 // ---- Deterministic maths ------------------------------------------------
@@ -165,7 +165,7 @@ function swing(from, to, age) {
 function launchPoint(kind) {
   const l = launchers[kind],
     radius = l.r + radii[kind] - squeeze,
-    a = PI * 0.92;
+    a = PI * 1.08;
   return {
     x: (l.x + radius * cos(a)) * IN,
     y: (l.y + radius * sin(a)) * IN,
@@ -239,10 +239,10 @@ export function simulate() {
 
   // ---- Robots ------------------------------------------------------------
   const robots = [
-    { team: "17670", side: "blue", lane: "x", x: 63, z: 30, yaw: Math.PI },
-    { team: "", side: "blue", lane: "z", x: 63, z: -34, yaw: Math.PI },
-    { team: "", side: "red", lane: "x", x: -63, z: -30, yaw: 0 },
-    { team: "", side: "red", lane: "z", x: -63, z: 34, yaw: 0 },
+    { team: "17670", side: "blue", lane: "x", x: 63, z: 30, yaw: 0 },
+    { team: "", side: "blue", lane: "z", x: 63, z: -34, yaw: 0 },
+    { team: "", side: "red", lane: "x", x: -63, z: -30, yaw: Math.PI },
+    { team: "", side: "red", lane: "z", x: -63, z: 34, yaw: Math.PI },
   ].map((r, id) => ({
     ...r,
     id,
@@ -258,7 +258,7 @@ export function simulate() {
     left: false,
     task: null,
     segments: [],
-    speed: r.side === "blue" ? 46 : 47,
+    speed: 47,
   }));
   for (const r of robots)
     for (let i = 0; i < 4; i++) {
@@ -313,12 +313,16 @@ export function simulate() {
     const [ox, oz] = r.lane === "x" ? [sx * 5, 52] : [sx * 28, 45];
     const reach = hypot(ox, oz);
     const dir = [ox / reach, (sz * oz) / reach];
-    const yaw = atan2(dir[1], -dir[0]);
+    // Local -X, the launcher side, faces the target.
+    const yaw = atan2(-dir[1], dir[0]);
     const probe = { x: 0, z: 0, yaw };
     const exit = launchPoint("pollen");
     const [ex, , ez] = local(probe, exit.x, 0, exit.z);
-    // Put the launch point, not the robot centre, on the line to the target.
-    return { x: tx + dir[0] * reach - ex, z: tz + dir[1] * reach - ez, yaw, target: [tx, ty, tz] };
+    // The launch point sits on the line to the target. Shooting from the
+    // launcher side brings it nearer the target; split the difference
+    // between a high enough arc and keeping the robot clear of the walls.
+    const near = reach + (ex * dir[0] + ez * dir[1]);
+    return { x: tx + dir[0] * near - ex, z: tz + dir[1] * near - ez, yaw, target: [tx, ty, tz] };
   }
 
   // ---- Driving -----------------------------------------------------------
@@ -617,10 +621,11 @@ export function simulate() {
     const [fx, fz] = flowers[index];
     const len = hypot(0.55, 0.83);
     const dir = [(-Math.sign(fx) * 0.55) / len, (-Math.sign(fz) * 0.83) / len];
-    const yaw = atan2(dir[1], -dir[0]);
+    const yaw = atan2(-dir[1], dir[0]);
     const exit = launchPoint("pollen");
     const [ex, , ez] = local({ x: 0, z: 0, yaw }, exit.x, 0, exit.z);
-    const aim = { x: fx + dir[0] * 24 - ex, z: fz + dir[1] * 24 - ez, yaw, target: [fx, 23.5, fz] };
+    const near = 24 + 2 * (ex * dir[0] + ez * dir[1]);
+    const aim = { x: fx + dir[0] * near - ex, z: fz + dir[1] * near - ez, yaw, target: [fx, 23.5, fz] };
     return shoot({ target: () => aim });
   }
   function* plan(r) {
@@ -641,7 +646,8 @@ export function simulate() {
     }
     yield park(AUTO);
     yield wait(TELEOP);
-    while (t < (r.lane === "z" ? ENDGAME + 2 : END - 15)) {
+    // The cyclers head home early to stay clear of the endgame traffic.
+    while (t < (r.lane === "z" ? ENDGAME + 2 : END - 38)) {
       yield collect({ until: END - 14 });
       if (r.held.length) yield shoot({ side });
       if (r.lane === "x" && t > TELEOP + 6) {

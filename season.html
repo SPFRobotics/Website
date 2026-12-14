@@ -74,6 +74,7 @@
     <h2>From the sidelines</h2>
     <p class="lede">A full simulated match with our robot, 17670, on the blue alliance. The guided pace slows down for the plays that matter, and the commentary explains each one.</p>
     <div id="field-wrap" hidden>
+      <div class="watch">
       <div class="broadcast">
         <div class="pitch" id="field-game">
           <p class="ph-wait">Simulating the match…</p>
@@ -108,14 +109,41 @@
           <button type="button" id="restart">Restart</button>
         </div>
       </div>
-      <div class="moments" role="group" aria-label="Jump to a play">
-        <button type="button" data-moment="opening">Autonomous</button>
-        <button type="button" data-moment="tip">First tip</button>
-        <button type="button" data-moment="human">Human player</button>
-        <button type="button" data-moment="driving">Driver control</button>
-        <button type="button" data-moment="endgame">Last minute</button>
-        <button type="button" data-moment="flower">Flowers</button>
-        <button type="button" data-moment="final">Final buzzer</button>
+      <aside class="phases" aria-label="Game phases">
+        <details open>
+          <summary>Game phases</summary>
+          <ol>
+          <li data-phase="opening">
+            <button type="button" class="phase-head" data-moment="opening"><time></time><span>Autonomous</span></button>
+            <div class="phase-body"><div><p>For the first 30 seconds the robots drive themselves, running code written before the match. Ours fills its raised cell, tips the hive twice and parks.</p><button type="button" class="phase-go" data-moment="opening">Watch this moment</button></div></div>
+          </li>
+          <li data-phase="tip">
+            <button type="button" class="phase-head" data-moment="tip"><time></time><span>First tip</span></button>
+            <div class="phase-body"><div><p>When a hive’s raised cell is full, the hive swings over like a see-saw for 20 points and lifts its other cell. Watch the balls drop and the other side rise.</p><button type="button" class="phase-go" data-moment="tip">Watch this moment</button></div></div>
+          </li>
+          <li data-phase="human">
+            <button type="button" class="phase-head" data-moment="human"><time></time><span>Human player</span></button>
+            <div class="phase-body"><div><p>Every tip lets the human player add one nectar in the alliance’s colour. Our robot picks it up and sends it through its own nectar launcher.</p><button type="button" class="phase-go" data-moment="human">Watch this moment</button></div></div>
+          </li>
+          <li data-phase="driving">
+            <button type="button" class="phase-head" data-moment="driving"><time></time><span>Driver control</span></button>
+            <div class="phase-body"><div><p>Drivers take over for two minutes. 17670 collects on its own half, lines up in front of the hive and shoots, again and again.</p><button type="button" class="phase-go" data-moment="driving">Watch this moment</button></div></div>
+          </li>
+          <li data-phase="endgame">
+            <button type="button" class="phase-head" data-moment="endgame"><time></time><span>Last minute</span></button>
+            <div class="phase-body"><div><p>With 60 seconds left, nectar may finally go into the flowers. Robots split up: some keep scoring, others head for a flower.</p><button type="button" class="phase-go" data-moment="endgame">Watch this moment</button></div></div>
+          </li>
+          <li data-phase="flower">
+            <button type="button" class="phase-head" data-moment="flower"><time></time><span>Flowers</span></button>
+            <div class="phase-body"><div><p>The alliance whose nectar is highest in a flower owns it and earns 2 points for every ball inside, no matter who put it there.</p><button type="button" class="phase-go" data-moment="flower">Watch this moment</button></div></div>
+          </li>
+          <li data-phase="final">
+            <button type="button" class="phase-head" data-moment="final"><time></time><span>Final buzzer</span></button>
+            <div class="phase-body"><div><p>Robots park in their loading zones for 5 points each, and the score is final.<span data-final></span></p><button type="button" class="phase-go" data-moment="final">Watch this moment</button></div></div>
+          </li>
+          </ol>
+        </details>
+      </aside>
       </div>
       <p class="small-print">A simulated match, worked out ball by ball with real game rules, field sizes and our robot’s CAD. The other three robots use our design with their own colours. Drag to look around, and scroll or pinch to zoom.</p>
     </div>

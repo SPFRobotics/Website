@@ -94,8 +94,46 @@ export function setupReplay(shell, urls, near, calm) {
   function text(el, value) {
     if (el && el.textContent !== String(value)) el.textContent = value;
   }
+  // The game phases beside the replay: each shows when it happens, and the
+  // one being played opens to explain itself.
+  const phases = [...shell.querySelectorAll(".phases li")];
+  const phaseList = shell.querySelector(".phases details");
+  const wide = matchMedia("(min-width: 901px)");
+  const fold = () => phaseList && (phaseList.open = wide.matches);
+  wide.addEventListener("change", fold);
+  fold();
+  // On wide screens the list can't be folded, even from the keyboard.
+  phaseList?.addEventListener("toggle", () => {
+    if (wide.matches && !phaseList.open) phaseList.open = true;
+  });
+  function labelPhases() {
+    const at = plot.story.moments;
+    // Time from the start of the match, so the list reads in order.
+    for (const li of phases) {
+      const t = Math.round(at[li.dataset.phase]);
+      text(li.querySelector("time"), Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"));
+    }
+    if (match.done) {
+      const s = scoreAt(match.events, END),
+        winner = s.blue >= s.red ? "Blue" : "Red";
+      text(
+        shell.querySelector("[data-final]"),
+        ` ${winner} wins ${Math.max(s.blue, s.red)} to ${Math.min(s.blue, s.red)}.`,
+      );
+    }
+  }
+  function markPhase() {
+    const at = plot.story.moments;
+    let on = null;
+    for (const li of phases) {
+      const t = at[li.dataset.phase];
+      if (t <= time + 0.05 && (!on || t >= at[on.dataset.phase])) on = li;
+    }
+    for (const li of phases) li.classList.toggle("is-on", li === on);
+  }
   let feedKey = "";
   function overlay() {
+    markPhase();
     const score = scoreAt(match.events, time);
     text($("red-score"), score.red);
     text($("blue-score"), score.blue);
@@ -283,11 +321,13 @@ export function setupReplay(shell, urls, near, calm) {
         told = match.ready;
         plot = { events: match.events, story: story(match) };
         placeMarks(plot.story.marks);
+        labelPhases();
         shell.style.setProperty("--ready", match.done ? 1 : match.ready / match.frames);
       });
       text(wait, "Setting up the field…");
       plot = { events: match.events, story: story(match) };
       placeMarks(plot.story.marks);
+      labelPhases();
       const { createField } = await fieldModule;
       field = await createField(box, match, urls);
       box.querySelector("canvas").addEventListener("webglcontextlost", unavailable, { once: true });

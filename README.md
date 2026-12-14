@@ -8,13 +8,13 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 
 ## Change something
 
-| What | Where |
-| --- | --- |
-| The email address behind "Ask about joining" | `js/join-emails.js` |
-| Roster, coaches, alumni, sponsors, outreach hours, events, menu, email, Instagram | `js/content.js` |
-| Words and photos on a page | that page's `.html` file |
-| Colors, fonts, spacing | the top of `css/style.css` |
-| Photos | `images/photos/`, `images/team/` for headshots, `images/sponsors/` for logos |
+| What                                                                              | Where                                                                        |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| The email address behind "Ask about joining"                                      | `js/join-emails.js`                                                          |
+| Roster, coaches, alumni, sponsors, outreach hours, events, menu, email, Instagram | `js/content.js`                                                              |
+| Words and photos on a page                                                        | that page's `.html` file                                                     |
+| Colors, fonts, spacing                                                            | the top of `css/style.css`                                                   |
+| Photos                                                                            | `images/photos/`, `images/team/` for headshots, `images/sponsors/` for logos |
 
 **Add an alum.** Put their picture in `images/alumni/`, then copy the example block above `ALUMNI` in `js/content.js` and fill it in. The blank sample cards disappear once one real person is there.
 
@@ -32,24 +32,24 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 
 ## The moving parts
 
-| File | What it does |
-| --- | --- |
-| `js/home.js` | The home page: the comb inside the title, the hive behind the team and the "We're a hive" hexagon |
-| `js/season.js` | Connects the season modules to the content settings and loads each scene when it approaches the screen. |
-| `js/robot.js` | The scroll story: tour copy and which chapter is in view. Keep the chapter order aligned with `robot-viewer.js` and `robot-photos.js`. |
-| `js/robot-viewer.js` | The tour's 3D stage: camera shots, the looping pollen and nectar through the robot (sorted by the bar in the transfer, waiting at their gates, then each to its own launcher), the flower ramp, the bending intake tubing and drag, zoom and hover. |
-| `js/tour-fx.js` | Tour atmosphere: drifting pollen, ball trails, launch flashes, the scan that builds the robot on first view and the part labels for each chapter (`notes`). |
-| `js/cad.js` | The shared CAD loader, materials, axle positions and the ball path through the robot. Both scenes import one local version of Three.js. |
-| `js/comb.js` | Honeycomb in page headers and beside the events |
-| `js/bees.js` | Every bee. `MAX` near the top limits how many fly at once |
-| `js/match-sim.js` | The match itself: a physics simulation of all four robots, every game piece, both hives and the human players, with each robot's plan. It records the whole match once. |
-| `js/match-worker.js` | Runs the simulation off the main thread and streams the recording to the page. |
-| `js/match-story.js` | Commentary, the play-by-play feed, jump points and the guided pace, all worked out from the recorded events. |
-| `js/replay.js` | Replay controls, score bug and captions. |
-| `js/field.js` | Plays the recording back in 3D and directs the camera. The field lives in `arena.js` and the drivers and human players in `players.js`. |
-| `js/record.js` | The record page: match replay, world rank and trophy case |
+| File                 | What it does                                                                                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `js/home.js`         | The home page: the comb inside the title, the hive behind the team and the "We're a hive" hexagon                                                                                                                                                                                    |
+| `js/season.js`       | Connects the season modules to the content settings and loads each scene when it approaches the screen.                                                                                                                                                                              |
+| `js/robot.js`        | The scroll story: tour copy and which chapter is in view. Keep the chapter order aligned with `robot-viewer.js` and `robot-photos.js`.                                                                                                                                               |
+| `js/robot-viewer.js` | The tour's 3D stage: camera shots, the looping pollen and nectar through the robot (sorted by the bar in the transfer, waiting at their gates, then each to its own launcher), a FLOWER the robot empties with its lowered ramp, the bending intake tubing and drag, zoom and hover. |
+| `js/tour-fx.js`      | Tour atmosphere: drifting pollen, ball trails, launch flashes, the scan that builds the robot on first view and the part labels for each chapter (`notes`).                                                                                                                          |
+| `js/cad.js`          | The shared CAD loader, materials, axle positions and the ball path through the robot. Both scenes import one local version of Three.js.                                                                                                                                              |
+| `js/comb.js`         | Honeycomb in page headers and beside the events                                                                                                                                                                                                                                      |
+| `js/bees.js`         | Every bee. `MAX` near the top limits how many fly at once                                                                                                                                                                                                                            |
+| `js/match-sim.js`    | The match itself: a physics simulation of all four robots, every game piece, both hives and the human players, with each robot's plan. It records the whole match once.                                                                                                              |
+| `js/match-worker.js` | Runs the simulation off the main thread and streams the recording to the page.                                                                                                                                                                                                       |
+| `js/match-story.js`  | Commentary, the play-by-play feed, jump points and the guided pace, all worked out from the recorded events.                                                                                                                                                                         |
+| `js/replay.js`       | Replay controls, score bug and captions.                                                                                                                                                                                                                                             |
+| `js/field.js`        | Plays the recording back in 3D and directs the camera. The field lives in `arena.js` and the drivers and human players in `players.js`.                                                                                                                                              |
+| `js/record.js`       | The record page: match replay, world rank and trophy case                                                                                                                                                                                                                            |
 
-The tour is a scroll story: each chapter plays its own slow loop as it scrolls into view. The camera flies between chapters, and a huge word and a coloured glow sit behind the robot. Reduced motion and “Calm the bees” show each chapter as a still frame with no scan, trails or flashes, and stop automatic camera movement. Visitors can still scroll through the chapters and drag the robot.
+The tour is a scroll story: each chapter plays its own slow loop as it scrolls into view. The camera flies between chapters, and a coloured glow sits behind the robot. Reduced motion and “Calm the bees” show each chapter as a still frame with no scan, trails or flashes, and stop automatic camera movement. Visitors can still scroll through the chapters and drag the robot.
 
 ## Updating the season CAD
 

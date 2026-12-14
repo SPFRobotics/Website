@@ -90,8 +90,7 @@
   box-shadow: 0 18px 46px #161d601f;
 }
 .replay,
-.commentary,
-.moments {
+.commentary {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -391,8 +390,7 @@
   padding: 9px 6px;
 }
 .replay button,
-.tools button,
-.moments button {
+.tools button {
   min-height: 44px;
   padding: 8px 14px;
   border-radius: 11px;
@@ -409,17 +407,112 @@
 .replay button {
   min-width: 94px;
 }
-.moments {
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 24px;
+/* The game phases beside the replay. The one playing opens to explain
+   itself; every phase has its own button to watch that moment. */
+.watch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
+  gap: 24px;
+  align-items: start;
 }
-.moments button {
-  font-size: 0.95rem;
-  border-color: var(--line);
-  box-shadow: 0 3px 0 var(--line);
-  color: var(--royal);
+.phases {
+  position: sticky;
+  top: calc(var(--top-h, 80px) + 16px);
+}
+/* On wide screens the list stays open and the summary is just its label. */
+.phases summary {
+  display: block;
+  list-style: none;
+  margin: 0 0 10px 4px;
+  font: 700 0.78rem var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+  pointer-events: none;
+}
+.phases summary::-webkit-details-marker {
+  display: none;
+}
+.phases ol {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.phases li {
+  border-radius: 14px;
+  border: 1px solid var(--line);
   background: white;
+  transition:
+    border-color 0.3s,
+    background 0.3s,
+    box-shadow 0.3s;
+}
+.phases li.is-on {
+  border-color: var(--honey);
+  background: var(--honey-pale);
+  box-shadow: 0 6px 18px #161d6014;
+}
+.phase-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 600 1rem/1.25 var(--head);
+  color: var(--royal);
+  cursor: pointer;
+}
+.phase-head time {
+  flex: none;
+  min-width: 3.1em;
+  font: 600 0.85rem var(--body);
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.phase-head:hover span {
+  text-decoration: underline;
+  text-decoration-color: var(--honey);
+  text-underline-offset: 4px;
+}
+.phase-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.35s var(--out);
+}
+.phase-body > div {
+  overflow: hidden;
+  padding-inline: 14px;
+}
+.phases li.is-on .phase-body {
+  grid-template-rows: 1fr;
+}
+.phase-body p {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.phase-go {
+  margin-bottom: 14px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--royal);
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+.phase-go::before {
+  content: "▶  ";
+  font-size: 0.8em;
+}
+.phase-go:hover {
+  background: var(--lift);
 }
 #run {
   background: var(--honey);
@@ -427,11 +520,11 @@
   color: var(--navy);
   box-shadow: 0 3px 0 #bd7911;
 }
-.season-page :is(.replay, .tools, .moments) button:hover {
+.season-page :is(.replay, .tools) button:hover {
   transform: translateY(-2px);
   border-color: var(--honey);
 }
-.season-page :is(.replay, .tools, .moments) button:active {
+.season-page :is(.replay, .tools) button:active {
   transform: translateY(3px);
   box-shadow: none !important;
 }
@@ -493,7 +586,7 @@
   height: calc(100svh - var(--top-h, 80px) - 20px);
   overflow: hidden;
 }
-/* Behind the robot: a glow in the chapter's colour and a huge word. */
+/* Behind the robot: a glow in the chapter's colour. */
 @property --glow {
   syntax: "<color>";
   inherits: true;
@@ -535,48 +628,6 @@
       transparent
     );
   pointer-events: none;
-}
-.stage .word {
-  position: absolute;
-  top: 30%;
-  left: 0;
-  right: 0;
-  translate: 0 -50%;
-  text-align: center;
-  font: 800 min(15cqw, 30cqh) / 1 var(--head);
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: transparent;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--glow) 34%, transparent), transparent 85%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.13);
-  pointer-events: none;
-  user-select: none;
-  animation: word-in 1s var(--out) both;
-}
-.stage .word.out {
-  opacity: 0;
-  animation: word-out 0.6s ease-in both;
-}
-@keyframes word-in {
-  from {
-    opacity: 0;
-    transform: translateY(18%) scale(0.94);
-    letter-spacing: 0.12em;
-    filter: blur(10px);
-  }
-}
-@keyframes word-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-14%) scale(1.04);
-    filter: blur(8px);
-  }
 }
 .stage canvas {
   position: relative;
@@ -847,6 +898,38 @@
   font-size: 0.94rem;
 }
 @media (max-width: 900px) {
+  /* The phases fold into a list under the replay. */
+  .watch {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phases {
+    position: static;
+  }
+  .phases summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 48px;
+    padding: 10px 16px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    background: var(--royal);
+    color: white;
+    font: 600 1rem var(--head);
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+    pointer-events: auto;
+    list-style: none;
+  }
+  .phases summary::after {
+    content: "▾";
+    transition: rotate 0.25s;
+  }
+  .phases details[open] summary::after {
+    rotate: 180deg;
+  }
+
   .season-intro .wrap,
   .film-row {
     grid-template-columns: minmax(0, 1fr);
@@ -971,22 +1054,6 @@
   }
   .commentary b {
     font-size: 0.94rem;
-  }
-  .moments {
-    gap: 7px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: 6px;
-    scrollbar-width: none;
-  }
-  .moments button {
-    flex: none;
-    scroll-snap-align: start;
-  }
-  .moments button {
-    font-size: 0.85rem;
-    padding: 6px 10px;
   }
   .season-intro .btn {
     padding: 13px 14px;

@@ -2,7 +2,7 @@
 // the balls, a flash at each launch, a scan line that builds the robot when
 // it first comes into view, and part labels pinned to the model.
 import * as T from "./vendor/three.module.min.js";
-import { exitDirection, launchers, radii, sortingBar } from "./cad.js";
+import { exitDirection, launchers, radii, rampPoint, sortingBar } from "./cad.js";
 
 const honey = new T.Color("#ffc629"),
   sky = new T.Color("#8fb6ff");
@@ -53,7 +53,7 @@ function sprites(count, color, scale) {
 
 // Pollen dust: a few hundred specks rising slowly around the robot.
 function dust(scale) {
-  const count = 260,
+  const count = 150,
     position = new Float32Array(count * 3),
     seed = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
@@ -152,7 +152,7 @@ const notes = {
     ["gatePollen", "Pollen gate"],
     ["@nectar", "Nectar flywheel"],
   ],
-  flower: [["flower", "Flower ramp"]],
+  flower: [["#ramp", "Flower ramp"]],
   camera: [["vision", "Limelight camera"]],
   hubs: [["electronics", "Control and Expansion Hubs"]],
   drive: [["wheelFrontLeft", "Mecanum wheel"]],
@@ -220,6 +220,8 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
   function anchor(name) {
     if (name === "#bar")
       return new T.Vector3(...sortingBar.from).lerp(new T.Vector3(...sortingBar.to), 0.45);
+    // The plate lowered in front, where the robot stops at the flower.
+    if (name === "#ramp") return rampPoint(0.6, "pollen").setY(0.03).setX(0.12);
     if (name[0] === "@") {
       const l = launchers[name.slice(1)];
       return new T.Vector3(l.x, l.y, l.z);

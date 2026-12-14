@@ -31,7 +31,7 @@ const MENU = [
   ["Resources", "resources.html"],
 ];
 
-// Competition team. photo = a file in images/team/. line = a quote or fun fact ("" to leave out).
+// Competition team. photo = a file in images/team/. line = a quote or fun fact in “curly quotes” ("" to leave out).
 const ROSTER = [
   {
     name: "Morgan M.",
@@ -76,14 +76,14 @@ const ROSTER = [
     role: "Mechanical & Business",
     photo: "alex-w",
     depts: ["Mechanical", "Business"],
-    line: "Favorite food: sushi",
+    line: "“Favorite food: sushi”",
   },
   {
     name: "Vihaan S.",
     role: "Mechanical & Business",
     photo: "vihaan-s",
     depts: ["Mechanical", "Business"],
-    line: "Has fun with the friendly community",
+    line: "“Has fun with the friendly community”",
   },
   {
     name: "Rigved R.",
@@ -97,7 +97,7 @@ const ROSTER = [
     role: "Mechanical & Business",
     photo: "sakon-w",
     depts: ["Mechanical", "Business"],
-    line: "Enjoys the FTC community",
+    line: "“Enjoys the FTC community”",
   },
   { name: "Bronwyn B.", role: "Business", photo: "bronwyn-b", depts: ["Business"], line: "" },
   {
