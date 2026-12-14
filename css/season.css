@@ -89,14 +89,10 @@
   border-radius: 22px;
   box-shadow: 0 18px 46px #161d601f;
 }
-.replay,
-.commentary {
+.replay {
   display: flex;
   align-items: center;
   gap: 18px;
-}
-.replay,
-.commentary {
   padding: 14px 24px;
 }
 .broadcast .pitch {
@@ -353,20 +349,15 @@
   height: 12px;
   background: #ffffff70;
 }
+/* The play-by-play is read out to screen readers only; on screen the
+   game phases beside the replay explain each moment. */
 .commentary {
-  background: #1f2759;
-  min-height: 86px;
-  line-height: 1.4;
-}
-.commentary b {
-  flex: 0 0 12em;
-  color: var(--honey);
-  font: 600 1rem/1.4 var(--head);
-}
-.commentary p {
-  max-width: 72ch;
-  padding-left: 20px;
-  border-left: 1px solid #ffffff40;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .replay input {
   min-width: 0;
@@ -1041,20 +1032,6 @@
   .replay button {
     min-width: 76px;
   }
-  .commentary {
-    display: block;
-    min-height: 132px;
-    padding: 12px 16px;
-  }
-  .commentary p {
-    border: none;
-    padding: 0;
-    margin-top: 5px;
-    font-size: 1rem;
-  }
-  .commentary b {
-    font-size: 0.94rem;
-  }
   .season-intro .btn {
     padding: 13px 14px;
     font-size: 0.8rem;
@@ -1082,12 +1059,7 @@
     max-width: clamp(760px, calc((100svh - 330px) * 1.78), 1144px);
     margin-inline: auto;
   }
-  .commentary {
-    min-height: 74px;
-    font-size: 1rem;
-  }
-  .replay,
-  .commentary {
+  .replay {
     padding-block: 10px;
   }
 }
