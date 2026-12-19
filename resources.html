@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/style.css">
 <noscript><style>[data-in] { opacity: 1 !important; transform: none !important; }</style></noscript>
 <link rel="stylesheet" href="css/phone.css">
+<link rel="stylesheet" href="css/hives.css">
 <script src="js/device.js"></script>
 <script src="js/content.js"></script>
 <script src="js/join-emails.js"></script>
@@ -49,28 +50,49 @@
   <div class="trail" aria-hidden="true"><i></i><b></b></div>
 </header>
 <main id="main">
-<section class="head"><div class="wrap solo"><div><h1>The links we actually use</h1><p class="lede">Guides and tools for rookie teams and returning ones.</p><label><span style="position:absolute;clip-path:inset(50%)">Search resources</span><input class="find" id="find" type="search" placeholder="Try “java” or “CAD”"></label></div></div></section>
+<section class="head library-head">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">FIRST Tech Challenge</p>
+      <h1>Team <span>resources</span></h1>
+      <p class="lede">Start your first team, design a drivetrain or write your next autonomous routine.</p>
+      <label class="resource-search" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input class="find" id="find" type="search" aria-label="Search resources" placeholder="Search Java, CAD, AprilTags…" autocomplete="off">
+      </label>
+    </div>
+    <div class="drawing-board" aria-hidden="true"><img src="images/robot/front-lines.webp" width="1133" height="1000" alt=""></div>
+  </div>
+</section>
 <section><div class="wrap" id="library">
-<div class="lib"><h2 style="font-size:1.3rem">Start here</h2><ul>
-<li class="alum-pick"><a href="https://www.ftcwiki.org/" target="_blank" rel="noopener">FTC Wiki <em class="alum">Made by our alumni</em><span>A guide to FTC mechanics, design, CAD and programming, built by Varun and Damien, Raider Robotics alumni</span></a></li>
+  <div class="resource-tools" hidden>
+    <div class="chips" role="group" aria-label="Filter by topic" id="topics"></div>
+    <span id="result-count" role="status"></span>
+  </div>
+<div class="lib" data-topic="Start here"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1 0-4h13M9 3v8l3-2 3 2V3"/></svg>Start here</h2><ul>
+<li class="alum-pick"><a href="https://www.ftcwiki.org/" target="_blank" rel="noopener">FTC Wiki <em class="alum">Made by our alumni</em><span>Mechanics, CAD and programming guides by Raider alumni Varun and Damien</span></a></li>
 <li><a href="https://ftc-docs.firstinspires.org/en/latest/index.html" target="_blank" rel="noopener">FTC team resources<span>New and returning teams, from FIRST</span></a></li>
 <li><a href="https://gm0.org/en/latest/index.html" target="_blank" rel="noopener">Game Manual 0<span>The community’s guide to building a good robot</span></a></li>
-<li><a href="https://projectrobotica.wiki/wiki/Main_Page" target="_blank" rel="noopener">Project Robotica<span>A wiki of FTC knowledge</span></a></li></ul></div>
-<div class="lib"><h2 style="font-size:1.3rem">Programming and control</h2><ul>
+<li><a href="https://ftc-resources.firstinspires.org/ftc/game/cm-html" target="_blank" rel="noopener">Official competition manual<span>Check the game rules, field setup and robot requirements</span></a></li></ul></div>
+<div class="lib" data-topic="Programming"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>Programming and control</h2><ul>
 <li><a href="https://stemrobotics.cs.pdx.edu/node/4203%3Froot=4196.html" target="_blank" rel="noopener">Intro to programming and Java<span>STEMRobotics course</span></a></li>
-<li><a href="https://www.firstinspires.org/resource-library/ftc/technology-information-and-resources" target="_blank" rel="noopener">FTC programming library<span>Technology information from FIRST</span></a></li>
+<li><a href="https://www.firstinspires.org/resources/library/ftc/programming-resources" target="_blank" rel="noopener">FTC programming library<span>Technology information from FIRST</span></a></li>
 <li><a href="https://ftc-docs.firstinspires.org/en/latest/programming_resources/shared/control_system_intro/The-FTC-Control-System.html" target="_blank" rel="noopener">FTC control system overview<span>How the hubs, phones and motors fit together</span></a></li>
-<li><a href="https://ftc-docs.firstinspires.org/en/latest/apriltag/vision_portal/apriltag_intro/apriltag-intro.html" target="_blank" rel="noopener">AprilTag introduction<span>Let your robot find itself on the field</span></a></li>
+<li><a href="https://ftc-docs.firstinspires.org/en/latest/apriltag/vision_portal/apriltag_intro/apriltag-intro.html" target="_blank" rel="noopener">AprilTag introduction<span>Use AprilTags to locate your robot on the field</span></a></li>
 <li><a href="https://stemrobotics.cs.pdx.edu/node/4980%3Froot=4196.html" target="_blank" rel="noopener">Connect Android Studio over Wi-Fi<span>Set up a wireless link to the Control Hub</span></a></li>
 <li><a href="https://replit.com/" target="_blank" rel="noopener">Replit<span>Write and run code in your browser</span></a></li></ul></div>
-<div class="lib"><h2 style="font-size:1.3rem">Mechanical and CAD</h2><ul>
+<div class="lib" data-topic="Mechanical &amp; CAD"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></svg>Mechanical and CAD</h2><ul>
 <li><a href="https://www.gobilda.com/product-insights/" target="_blank" rel="noopener">goBILDA product insights<span>How the parts work, with build ideas</span></a></li>
 <li><a href="https://ftc-docs.firstinspires.org/en/latest/cad_resources/index.html" target="_blank" rel="noopener">FTC CAD resources<span>Design your robot before you cut metal</span></a></li></ul></div>
-<div class="lib"><h2 style="font-size:1.3rem">Start your own team</h2><ul>
-<li><a href="https://www.firstinspires.org/robotics/ftc/start-a-team" target="_blank" rel="noopener">How to start an FTC team<span>From FIRST</span></a></li>
+<div class="lib" data-topic="Start a team"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3m0 1c5-5 11 4 16 0v11c-5 4-11-5-16 0"/></svg>Start your own team</h2><ul>
+<li><a href="https://www.firstinspires.org/programs/ftc/get-started" target="_blank" rel="noopener">How to start an FTC team<span>From FIRST</span></a></li>
 <li><a href="https://www.newjerseyftc.com/start-a-team.html" target="_blank" rel="noopener">Start a team in New Jersey<span>From FTC NJ</span></a></li>
-<li><a href="https://www.firstinspires.org/resource-library/ftc/robot-building-resources" target="_blank" rel="noopener">Robot building resources<span>From FIRST</span></a></li></ul></div>
-<p id="none" hidden>Nothing matches that. Try a shorter word, or <a href="contact.html">ask us</a>.</p></div></section>
+<li><a href="https://ftc-resources.firstinspires.org/ftc/team" target="_blank" rel="noopener">Robot building resources<span>From FIRST</span></a></li></ul></div>
+<div id="none" hidden><h2>No matching resources</h2><p>Try another word or search across all topics.</p><button class="btn" type="button">Clear filters</button></div></div></section>
+<section class="mist"><div class="wrap ask">
+  <div><h2>New to Raider Robotics?</h2><p>Our club is open to every Scotch Plains-Fanwood High School student.</p></div>
+  <a class="btn" href="club.html">Explore the club</a>
+</div></section>
 </main>
 <footer>
   <div class="foot">

@@ -22,7 +22,11 @@ const syncCalm = () =>
   root.classList.toggle("calm", store.get("bees") ? store.get("bees") === "off" : reduced.matches);
 const isCalm = () => root.classList.contains("calm");
 syncCalm();
-reduced.addEventListener?.("change", syncCalm);
+reduced.addEventListener?.("change", () => {
+  const was = isCalm();
+  syncCalm();
+  if (was !== isCalm()) document.dispatchEvent(new Event("calmchange"));
+});
 
 const BEE_SVG = `<svg class="bee-svg" viewBox="0 0 40 32" aria-hidden="true">
   <g class="wing"><ellipse cx="17" cy="8" rx="5.5" ry="8" transform="rotate(-18 17 8)"/><ellipse cx="24" cy="8" rx="5" ry="7.5" transform="rotate(14 24 8)"/></g>
@@ -97,37 +101,61 @@ const wireMail = (scope = document) =>
 // ---------- Menu ----------
 const nav = $("#nav"),
   menuBtn = $(".menu-btn");
-const closeDrops = (except) =>
-  $$(".drop.open").forEach((d) => {
-    if (d !== except) {
-      d.classList.remove("open");
-      $("button", d).setAttribute("aria-expanded", "false");
-    }
-  });
+const compactNav = matchMedia("(max-width: 1140px)");
 const setMenu = (open) => {
   nav.classList.toggle("open", open);
   menuBtn.setAttribute("aria-expanded", open);
 };
 menuBtn.onclick = () => setMenu(!nav.classList.contains("open"));
-$$(".drop-btn").forEach(
-  (btn) =>
-    (btn.onclick = (e) => {
-      e.stopPropagation();
-      const drop = btn.parentNode;
-      closeDrops(drop);
-      btn.setAttribute("aria-expanded", drop.classList.toggle("open"));
-    }),
-);
-document.addEventListener("click", (e) => {
-  closeDrops();
-  if (!e.target.closest(".top")) setMenu(false);
-});
+const drop = $(".drop", nav);
+if (drop) {
+  const button = $(".drop-btn", drop);
+  const menu = $(".drop-menu", drop);
+  menu.id = "team-menu";
+  button.setAttribute("aria-controls", menu.id);
+  let pinned = false;
+  function expand(open, pin = false) {
+    pinned = pin;
+    drop.classList.toggle("open", open);
+    button.setAttribute("aria-expanded", open);
+  }
+  drop.onpointerenter = (e) => {
+    if (!compactNav.matches && e.pointerType === "mouse" && !pinned) expand(true);
+  };
+  drop.onpointerleave = () => {
+    if (!pinned && !menu.contains(document.activeElement)) expand(false);
+  };
+  button.onclick = () => expand(!pinned, !pinned);
+  button.onkeydown = (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    expand(true, true);
+    $("a:" + (e.key === "ArrowDown" ? "first-child" : "last-child"), menu).focus();
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && drop.classList.contains("open")) {
+      expand(false);
+      button.focus();
+    }
+  });
+  for (const event of ["focusin", "pointerdown"]) {
+    document.addEventListener(event, (e) => {
+      if (!drop.contains(e.target)) expand(false);
+    });
+  }
+  compactNav.addEventListener("change", () => expand(false));
+}
+compactNav.addEventListener("change", () => setMenu(false));
+for (const event of ["focusin", "pointerdown"]) {
+  document.addEventListener(event, (e) => {
+    if (!e.target.closest(".top")) setMenu(false);
+  });
+}
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  const open = $(".drop.open .drop-btn") || (nav.classList.contains("open") && menuBtn);
-  closeDrops();
-  setMenu(false);
-  if (open) open.focus();
+  if (e.key === "Escape" && nav.classList.contains("open")) {
+    setMenu(false);
+    menuBtn.focus();
+  }
 });
 
 // ---------- Honey trail: a bee flies along the header as you scroll ----------
@@ -169,8 +197,8 @@ document.addEventListener("DOMContentLoaded", () => {
   btn.onclick = () => {
     store.set("bees", isCalm() ? "on" : "off");
     syncCalm();
-    label();
     document.dispatchEvent(new Event("calmchange"));
   };
+  document.addEventListener("calmchange", label);
   label();
 });

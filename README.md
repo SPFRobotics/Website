@@ -16,9 +16,7 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 | Colors, fonts, spacing                                                            | the top of `css/style.css`                                                   |
 | Photos                                                                            | `images/photos/`, `images/team/` for headshots, `images/sponsors/` for logos |
 
-**Add an alum.** Put their picture in `images/alumni/`, then copy the example block above `ALUMNI` in `js/content.js` and fill it in. The blank sample cards disappear once one real person is there.
-
-**Change the club photo.** Put the picture in `images/photos/` and change `CLUB_PHOTO` in `js/content.js`.
+**Add an alum.** Put their picture in `images/alumni/`, then copy the example block above `ALUMNI` in `js/content.js` and fill it in. The profile gallery appears once one real person is there.
 
 **Change the robot tour.** The photos are in `images/robot/` with their backgrounds removed. The words for each mechanism are at the top of `js/robot.js`.
 
@@ -26,7 +24,7 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 
 **Update outreach hours.** Change the numbers in `OUTREACH` in `js/content.js`, and its `to` date. The outreach page shows `from` and `to` as "Year to date".
 
-**Change where a sponsor's cell goes.** Edit `url`, `short` (back of the cell) and `about` (the list below) in `SPONSORS` in `js/content.js`.
+**Change where a sponsor's cell goes.** Edit `url`, `short` (back of the cell) and `about` (the sponsor profile) in `SPONSORS` in `js/content.js`.
 
 **Photos of other people.** Blur every child's face, and any adult who isn't part of the competition team, in the photo itself before adding it. Only team members who have signed off appear unblurred.
 
@@ -38,7 +36,7 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 | `js/season.js`       | Connects the season modules to the content settings and loads each scene when it approaches the screen.                                                                                                                                                                              |
 | `js/robot.js`        | The scroll story: tour copy and which chapter is in view. Keep the chapter order aligned with `robot-viewer.js` and `robot-photos.js`.                                                                                                                                               |
 | `js/robot-viewer.js` | The tour's 3D stage: camera shots, the looping pollen and nectar through the robot (sorted by the bar in the transfer, waiting at their gates, then each to its own launcher), a FLOWER the robot empties with its lowered ramp, the bending intake tubing and drag, zoom and hover. |
-| `js/tour-fx.js`      | Tour atmosphere: drifting pollen, ball trails, launch flashes, the scan that builds the robot on first view and the part labels for each chapter (`notes`).                                                                                                                          |
+| `js/tour-fx.js`      | Tour atmosphere: drifting pollen, ball trails, launch flashes, and the part labels for each chapter (`notes`).                                                                                                                          |
 | `js/cad.js`          | The shared CAD loader, materials, axle positions and the ball path through the robot. Both scenes import one local version of Three.js.                                                                                                                                              |
 | `js/comb.js`         | Honeycomb in page headers and beside the events                                                                                                                                                                                                                                      |
 | `js/bees.js`         | Every bee. `MAX` near the top limits how many fly at once                                                                                                                                                                                                                            |
@@ -49,7 +47,7 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` in this folder. Open [the hom
 | `js/field.js`        | Plays the recording back in 3D and directs the camera. The field lives in `arena.js` and the drivers and human players in `players.js`.                                                                                                                                              |
 | `js/record.js`       | The record page: match replay, world rank and trophy case                                                                                                                                                                                                                            |
 
-The tour is a scroll story: each chapter plays its own slow loop as it scrolls into view. The camera flies between chapters, and a coloured glow sits behind the robot. Reduced motion and “Calm the bees” show each chapter as a still frame with no scan, trails or flashes, and stop automatic camera movement. Visitors can still scroll through the chapters and drag the robot.
+The tour is a scroll story: each chapter plays its own slow loop as it scrolls into view. The camera flies between chapters, and a coloured glow sits behind the robot. Reduced motion and “Calm the bees” show each chapter as a still frame with no trails or flashes, and stop automatic camera movement. Visitors can still scroll through the chapters and drag the robot.
 
 ## Updating the season CAD
 
@@ -57,7 +55,7 @@ The two models come from one Onshape assembly. The replay uses a lower detail ex
 
 The match is simulated, not scripted: robots drive their plans, shoot only from in front of the hive's raised cell, launch pollen and nectar from their own flywheels at the real exit angle, and the hives tip when their raised cell gets heavy enough. The simulation uses its own sine, exponent and square-root-only maths, so every browser computes exactly the same match. Change a robot's plan, the field or the physics in `js/match-sim.js`, then run `node tools/check-season.mjs` to confirm the match is still sound and see the new score.
 
-Browsers reporting Save-Data or a 2G connection get the photo tour instead of the 3D one.
+The browser’s mobile or desktop mode sets the navigation on each page load. Both layouts include the interactive robot. On phones and coarse pointers the tour and match use one pixel per CSS pixel, skip real-time shadows and trails, and limit rendering to about 30 frames per second. The tour also skips the grid, dust and flashes and rests after 12 seconds of inactivity. Dragging a close-up brings the robot back into frame unless the visitor zoomed in. Browsers reporting Save-Data or a 2G connection get the photo tour instead of the 3D one.
 
 In Onshape, right-click the assembly tab, choose Export and select the single-file GLTF format. Save it as `models/robot.glb`. Git ignores the raw export so it stays on your computer. The following commands require Node 22.12 or newer. Only model processing needs the npm packages.
 

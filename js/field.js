@@ -77,17 +77,20 @@ function reader(data) {
 }
 
 export async function createField(box, data, urls) {
-  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const light = window.RR_LIGHT;
+  const renderer = new T.WebGLRenderer({
+    antialias: !light,
+    powerPreference: light ? "low-power" : "high-performance",
+  });
   const canvas = renderer.domElement;
   canvas.setAttribute(
     "aria-label",
     "A simulated BIOBUZZ match. Team 17670 is the blue robot with the honey ring around it.",
   );
   canvas.setAttribute("role", "img");
-  // The phone view (js/device.js) draws at one pixel per CSS pixel and skips the shadows.
-  const phone = window.RR_PHONE === true;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1 : 1.5));
-  renderer.shadowMap.enabled = !phone;
+  // Light mode (js/device.js) draws at one pixel per CSS pixel and skips the shadows.
+  renderer.setPixelRatio(Math.min(devicePixelRatio, light ? 1 : 1.5));
+  renderer.shadowMap.enabled = !light;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
   scene.background = new T.Color("#171c33");
@@ -260,8 +263,9 @@ export async function createField(box, data, urls) {
   canvas.addEventListener(
     "wheel",
     (e) => {
+      if (!e.shiftKey && !e.ctrlKey) return;
       e.preventDefault();
-      view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.0012), 0.35, 2.2);
+      view.zoom = clamp(view.zoom * Math.exp((e.deltaY || e.deltaX) * 0.0012), 0.35, 2.2);
       touched = performance.now();
     },
     { passive: false },
@@ -302,7 +306,7 @@ export async function createField(box, data, urls) {
     for (const [id, m] of balls.entries()) {
       read.ball(id, time, m.position);
       read.spin(id, time, m.quaternion);
-      if (calm || n >= trail.instanceMatrix.count / TRAIL) continue;
+      if (light || calm || n >= trail.instanceMatrix.count / TRAIL) continue;
       // In flight: fast and off the ground.
       read.ball(id, time - 1 / 30, prev);
       const speed = prev.distanceTo(m.position) * 30;

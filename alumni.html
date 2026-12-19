@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/style.css">
 <noscript><style>[data-in] { opacity: 1 !important; transform: none !important; }</style></noscript>
 <link rel="stylesheet" href="css/phone.css">
+<link rel="stylesheet" href="css/hives.css">
 <script src="js/device.js"></script>
 <script src="js/content.js"></script>
 <script src="js/join-emails.js"></script>
@@ -49,10 +50,21 @@
   <div class="trail" aria-hidden="true"><i></i><b></b></div>
 </header>
 <main id="main">
-<section class="head"><div class="wrap badge"><div><h1>Once a Raider</h1><p class="lede">The people who built the team we get to be on: where they went, what they played and what still makes them laugh.</p></div><img class="knight" src="images/knight.webp" width="480" height="524" alt="The Raider knight, our school mascot"></div></section>
-<section><div class="wrap"><div class="rail-head"><div><h2>Where they are now</h2><p class="lede" id="alumni-note"></p></div><div class="rail-nav"><button type="button" aria-label="Previous"><svg viewBox="0 0 12 20"><path d="M10 2 2 10l8 8"/></svg></button><button type="button" aria-label="Next"><svg viewBox="0 0 12 20"><path d="m2 2 8 8-8 8"/></svg></button></div></div>
-<ul class="rail" id="alumni" tabindex="0" aria-label="Alumni"></ul>
-<div class="ask" style="margin-top:44px"><div><h2>Were you on the team?</h2><p>Send us your years on the team, your major and university, your favorite FTC game, your funniest moment and a photo.</p></div><div class="btns"><a class="btn" data-mail="alumni" href="mailto:raiderrobotics@spfk12.org?subject=Raider%20Robotics%20alumni">Send us yours</a></div></div></div></section>
+<section class="head"><div class="wrap badge"><div>
+  <nav class="team-nav" aria-label="Team pages">
+    <a href="team.html">Competition team</a>
+    <a href="club.html">Club team</a>
+    <a href="alumni.html" aria-current="page">Alumni</a>
+  </nav>
+  <h1>Once a Raider</h1><p class="lede">Our alumni left us code, drawings and build notes. Two of them even wrote a guide for other FTC teams.</p></div><img class="knight" src="images/knight.webp" width="480" height="524" alt="The Raider knight, our school mascot"></div></section>
+<section><div class="wrap"><div class="rail-head" hidden><div><h2>Where they are now</h2><p class="lede" id="alumni-note">Swipe or use the arrows to browse profiles.</p></div><div class="rail-nav"><button type="button" aria-label="Previous"><svg viewBox="0 0 12 20"><path d="M10 2 2 10l8 8"/></svg></button><button type="button" aria-label="Next"><svg viewBox="0 0 12 20"><path d="m2 2 8 8-8 8"/></svg></button></div></div>
+<ul hidden class="rail" id="alumni" tabindex="0" aria-label="Alumni"></ul>
+<div class="alumni-project">
+  <h2>Built by our alumni</h2>
+  <p>Varun and Damien created FTC Wiki to share what they learned about mechanics, CAD and programming with other teams.</p>
+  <a class="more" href="https://www.ftcwiki.org/" target="_blank" rel="noopener">Explore FTC Wiki</a>
+</div>
+<div class="ask"><div><h2>Were you on the team?</h2><p>Tell us when you were on the team, what you’re doing now and which FTC game you’d play again. We’d love a photo or a funny story, too.</p></div><div class="btns"><a class="btn" data-mail="alumni" href="mailto:raiderrobotics@spfk12.org?subject=Raider%20Robotics%20alumni">Share your story</a></div></div></div></section>
 <section class="mist"><div class="wrap"><h2>A game for every year</h2><p class="lede">FIRST invents a new challenge each September. Which ones were yours?</p><ul class="games" id="games"></ul></div></section>
 </main>
 <footer>

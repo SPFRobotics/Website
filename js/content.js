@@ -149,12 +149,6 @@ const COACHES = [];
 //     game: "DECODE", funniest: "The time the robot…" },
 const ALUMNI = [];
 
-// The picture at the top of the club page. Put the new one in images/photos/ and change the name here.
-const CLUB_PHOTO = {
-  file: "images/photos/workbench.webp",
-  alt: "A member assembling tubing rollers at a desk, with the robot’s CAD model on screen",
-};
-
 // See README for the two CAD exports. Set ROBOT_3D to "" to use the photo tour.
 const ROBOT_FIELD = "models/robot-field.glb";
 const ROBOT_3D = "models/robot-tour.glb";

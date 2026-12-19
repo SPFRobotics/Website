@@ -69,7 +69,7 @@ function siteMarkup(page, { TEAM, MENU, ROSTER, SPONSORS }) {
     </a></li>`;
   }
   function description(s) {
-    return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener"><b>${esc(s.name)}</b><span>${esc(s.about)}</span></a></li>`;
+    return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener"><b>${esc(s.name)}</b><span>${esc(s.about)}</span><strong>Visit website <span aria-hidden="true">↗</span></strong></a></li>`;
   }
   const list = (items, render) => "\n    " + items.map(render).join("\n    ") + "\n  ";
   return {

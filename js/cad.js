@@ -161,6 +161,27 @@ function flexTubes({ pivot, tubes }, material) {
   geometry.setAttribute("position", new T.BufferAttribute(position, 3).setUsage(T.DynamicDrawUsage));
   geometry.setAttribute("normal", new T.BufferAttribute(normal, 3).setUsage(T.DynamicDrawUsage));
   geometry.setIndex(index);
+  // Mark one set of tubes at the front of the intake. Its bearing stays
+  // fixed even as the tubing spins. Reuse the existing geometry and draw call.
+  const x = Math.max(...tubes.map((tube) => tube[0]));
+  const bearing = new T.Vector3(x, ay, az);
+  const colors = new T.BufferAttribute(new Float32Array(position.length).fill(1), 3);
+  geometry.setAttribute("color", colors);
+  material.vertexColors = true;
+  const accent = new T.Color("#ffcb44");
+  accent.r /= material.color.r;
+  accent.g /= material.color.g;
+  accent.b /= material.color.b;
+  function highlight(active) {
+    tubes.forEach(([at], i) => {
+      if (Math.abs(at - x) > 0.001) return;
+      for (let j = i * perTube; j < (i + 1) * perTube; j++) {
+        if (active) colors.setXYZ(j, accent.r, accent.g, accent.b);
+        else colors.setXYZ(j, 1, 1, 1);
+      }
+    });
+    colors.needsUpdate = true;
+  }
   const mesh = new T.Mesh(geometry, material);
   mesh.name = "tubing";
   mesh.frustumCulled = false;
@@ -260,7 +281,7 @@ function flexTubes({ pivot, tubes }, material) {
     geometry.attributes.position.needsUpdate = geometry.attributes.normal.needsUpdate = true;
   }
   update(0);
-  return { mesh, update };
+  return { mesh, update, bearing, highlight };
 }
 
 const xray = new T.MeshBasicMaterial({
@@ -687,6 +708,7 @@ export async function loadRobot(url, options = {}) {
     pivots,
     pickable,
     plateMaterial,
+    tubing,
     drive,
     spin,
     // Fade everything except the named parts, and let those show through.

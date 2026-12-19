@@ -11,8 +11,9 @@
           io.unobserve(e.target);
         }
       }),
-    { rootMargin: "0px 0px -6% 0px" },
+    { rootMargin: "0px 0px 60px 0px" },
   );
+  document.documentElement.classList.add("reveal");
   window.watchIn = (el) => io.observe(el);
   $$("[data-in]").forEach(watchIn);
 }
@@ -28,10 +29,12 @@ function countUp(el, to, fmt = (n) => Math.round(n).toLocaleString("en-US")) {
   new IntersectionObserver(([e], io) => {
     if (!e.isIntersecting) return;
     io.disconnect();
-    const t0 = performance.now();
+    let t0;
     const step = (t) => {
-      const p = Math.min(1, (t - t0) / 900);
-      el.textContent = fmt(+el.dataset.to * (1 - (1 - p) ** 3));
+      t0 ??= t;
+      const p = isCalm() ? 1 : Math.min(1, (t - t0) / 700);
+      const value = fmt(+el.dataset.to * (1 - (1 - p) ** 3));
+      if (el.textContent !== value) el.textContent = value;
       if (p < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -40,16 +43,31 @@ function countUp(el, to, fmt = (n) => Math.round(n).toLocaleString("en-US")) {
 $$("[data-count]").forEach((el) => countUp(el, +el.textContent.replace(/\D/g, "")));
 
 // ---------- YouTube: show the picture, load the player only when asked ----------
+let stopVideo;
 $$(".video[data-yt]").forEach((box) => {
   const id = box.dataset.yt,
     title = box.dataset.title;
   box.innerHTML = `<button aria-label="Play video: ${esc(title)}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><span class="play"></span><span class="cap">${esc(title)}</span></button>`;
-  $("button", box).onclick = () => {
+  const poster = $("button", box);
+  const direct = document.createElement("a");
+  direct.href = "https://www.youtube.com/watch?v=" + id;
+  direct.target = "_blank";
+  direct.rel = "noopener";
+  direct.className = "watch-direct";
+  direct.textContent = "Watch on YouTube ↗";
+  direct.setAttribute("aria-label", title + " on YouTube (opens in a new tab)");
+  $("img", box).onerror = (e) => (e.target.hidden = true);
+  poster.onclick = () => {
     // YouTube won't play inside a page opened straight from a file, so go to YouTube instead.
-    if (location.protocol === "file:")
-      return window.open(`https://www.youtube.com/watch?v=${id}`, "_blank", "noopener");
-    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${esc(title)}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
-    $("iframe", box).focus();
+    if (location.protocol === "file:") return direct.click();
+    stopVideo?.();
+    stopVideo = () => {
+      box.replaceChildren(poster);
+      direct.remove();
+    };
+    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${esc(title)}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+    box.parentNode.append(direct);
+    $("iframe", box).focus({ preventScroll: true });
   };
 });
 

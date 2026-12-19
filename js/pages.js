@@ -37,17 +37,26 @@ if ($("#comb"))
         foe = m.rivals.map((p) => esc(p.name)).join(" and ");
       note.innerHTML = `<b>${m.result === "W" ? "Won" : m.result === "L" ? "Lost" : "Tied"} ${m.us}–${m.them}</b> at ${tidy(m.event?.location.venue)}, with ${pal || "our partner"} against ${foe || "the other alliance"}. Our alliance tipped the hive ${m.tips === 1 ? "once" : `${m.tips} times`}.`;
     };
-    note.textContent = idle;
-    comb.onpointerover =
-      comb.onfocusin =
-      comb.onclick =
-        (e) => {
-          const b = e.target.closest("button");
-          if (b) tell(v.matches[b.dataset.i]);
-        };
-    comb.onpointerleave = () => {
-      note.textContent = idle;
+    const buttons = $$("button", comb);
+    let pinned = null;
+    const preview = (b) => {
+      if (b) tell(v.matches[b.dataset.i]);
+      else note.textContent = idle;
     };
+    preview(null);
+    buttons.forEach((b) => {
+      b.setAttribute("aria-pressed", "false");
+      b.onpointerenter = (e) => {
+        if (e.pointerType === "mouse") preview(b);
+      };
+      b.onfocus = () => preview(b);
+      b.onclick = () => {
+        pinned = pinned === b ? null : b;
+        buttons.forEach((button) => button.setAttribute("aria-pressed", button === pinned));
+        preview(pinned);
+      };
+    });
+    comb.onpointerleave = comb.onfocusout = () => preview(pinned);
   });
 
 // ---------- Team filters ----------
@@ -57,7 +66,7 @@ if ($("#members")) {
   $("#chips").innerHTML = groups.map((g, i) => `<button aria-pressed="${!i}">${g}</button>`).join("");
   $("#chips").onclick = (e) => {
     const b = e.target.closest("button");
-    if (!b) return;
+    if (!b || b.getAttribute("aria-pressed") === "true") return;
     $$("#chips button").forEach((x) => x.setAttribute("aria-pressed", x === b));
     const was = new Map(people.map((p) => [p, p.hidden ? null : p.getBoundingClientRect()]));
     people.forEach((p) => {
@@ -71,10 +80,11 @@ if ($("#members")) {
       .filter((p) => !p.hidden)
       .forEach((p, i) => {
         // glide to the new spot
+        p.getAnimations().forEach((animation) => animation.cancel());
         const a = was.get(p),
           z = p.getBoundingClientRect(),
-          ease = { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" };
-        a
+          ease = { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" };
+        a && Math.abs(a.top - z.top) < 180 && a.width === z.width
           ? p.animate(
               [
                 { transform: `translate(${a.left - z.left}px, ${a.top - z.top}px)` },
@@ -84,10 +94,10 @@ if ($("#members")) {
             )
           : p.animate(
               [
-                { opacity: 0, transform: "scale(.7)" },
+                { opacity: 0, transform: "translateY(8px)" },
                 { opacity: 1, transform: "none" },
               ],
-              { ...ease, delay: Math.min(i, 8) * 25, fill: "backwards" },
+              { ...ease, delay: Math.min(i, 6) * 18, fill: "backwards" },
             );
       });
   };
@@ -99,38 +109,28 @@ if ($("#members")) {
   }
 }
 
-// ---------- Club: the photo named in js/content.js ----------
-if ($("#club-photo"))
-  $("#club-photo").innerHTML = `<img src="${esc(CLUB_PHOTO.file)}" alt="${esc(CLUB_PHOTO.alt)}">`;
-
 // ---------- Alumni: cards to flip through, from ALUMNI in js/content.js ----------
 if ($("#games"))
   $("#games").innerHTML = Object.entries(GAMES)
     .map(([y, n]) => `<li><b>${n}</b><span>${y}–${String(+y + 1).slice(2)}</span></li>`)
     .join("");
-if ($("#alumni")) {
-  const real = ALUMNI.length > 0,
-    rail = $("#alumni"),
+if ($("#alumni") && ALUMNI.length) {
+  const rail = $("#alumni"),
     many = (n) => `${n} ${+n === 1 ? "year" : "years"} on the team`;
-  const list = real
-    ? ALUMNI
-    : Array.from({ length: 4 }, () => ({ name: "Your name here", years: "", classOf: "" }));
-  rail.innerHTML = list
+  $(".rail-head").hidden = rail.hidden = false;
+  rail.innerHTML = ALUMNI
     .map((a) => {
       const rows = [
         ["Major", a.major],
         ["University", a.university],
         ["Favorite FTC game", a.game],
         ["Funniest moment", a.funniest],
-      ].filter((r) => r[1] || !real);
-      return `<li class="alum${real ? "" : " blank"}"><div class="alum-pic">${a.photo ? `<img src="${esc(a.photo)}" alt="${esc(a.name)}" loading="lazy">` : markSVG()}</div>
-      <h3>${esc(a.name)}</h3><p class="alum-years">${[a.years && many(a.years), a.classOf && `Class of ${esc(a.classOf)}`].filter(Boolean).join(", ") || (real ? "" : "Years on the team")}</p>
-      <dl>${rows.map(([k, t]) => `<div><dt>${k}</dt><dd>${t ? esc(t) : "<i></i>"}</dd></div>`).join("")}</dl></li>`;
+      ].filter((r) => r[1]);
+      return `<li class="alum"><div class="alum-pic">${a.photo ? `<img src="${esc(a.photo)}" alt="${esc(a.name)}" loading="lazy">` : markSVG()}</div>
+      <h3>${esc(a.name)}</h3><p class="alum-years">${[a.years && many(a.years), a.classOf && `Class of ${esc(a.classOf)}`].filter(Boolean).join(", ")}</p>
+      <dl>${rows.map(([k, t]) => `<div><dt>${k}</dt><dd>${esc(t)}</dd></div>`).join("")}</dl></li>`;
     })
     .join("");
-  $("#alumni-note").textContent = real
-    ? "Swipe, or use the arrows."
-    : "We’re just starting this wall, so these cards are waiting for their people. Be the first.";
   const [prev, next] = $$(".rail-nav button"),
     room = () => rail.scrollWidth - rail.clientWidth;
   const go = (d) =>
@@ -141,7 +141,7 @@ if ($("#alumni")) {
   const sync = () => {
     prev.disabled = rail.scrollLeft < 8;
     next.disabled = rail.scrollLeft > room() - 8;
-    $(".rail-nav").hidden = room() < 8;
+    $(".rail-nav").hidden = $("#alumni-note").hidden = room() < 8;
   };
   prev.onclick = () => go(-1);
   next.onclick = () => go(1);
@@ -182,7 +182,12 @@ if ($("#hours")) {
       owner.push(i);
     }
   }
-  let wide;
+  const readout = document.createElement("p");
+  readout.className = "hour-readout";
+  readout.setAttribute("role", "status");
+  box.after(readout);
+  let wide, selected = null;
+  const markers = ev.map((_, i) => Math.floor((owner.indexOf(i) + owner.lastIndexOf(i)) / 2));
   const draw = () => {
     const w = box.clientWidth > 620;
     if (w === wide) return;
@@ -203,36 +208,48 @@ if ($("#hours")) {
       .map((o, h) => {
         const c = w ? (h / lanes) | 0 : h % lanes,
           r = w ? h % lanes : (h / lanes) | 0;
-        return `<g transform="translate(${((c + 0.5 + (r % 2 ? 0.5 : 0)) * W).toFixed(1)} ${(R + r * R * 1.5).toFixed(1)})"><polygon points="${pts}" data-e="${o}" class="${o % 2 ? "odd" : ""}" style="--d:${(h * 0.006).toFixed(2)}s"/></g>`;
+        const marked = markers[o] === h;
+        const hours = ev[o].hours;
+        const label = marked
+          ? `<text y="5" class="${Number.isInteger(hours) ? "" : "decimal"}">${hours}</text>`
+          : "";
+        return `<g data-e="${o}" transform="translate(${((c + 0.5 + (r % 2 ? 0.5 : 0)) * W).toFixed(1)} ${(R + r * R * 1.5).toFixed(1)})"><polygon points="${pts}" class="${marked ? "marker" : o % 2 ? "odd" : ""}" style="--d:${(h * 0.003).toFixed(2)}s"/>${label}</g>`;
       })
       .join("")}</svg>`;
+    light(selected);
   };
+  list.innerHTML = ev.map((e, i) =>
+    `<li><button type="button" data-e="${i}" aria-pressed="false"><b>${e.hours}</b><span>${esc(e.name)}</span></button></li>`,
+  ).join("");
+  function light(i) {
+    box.classList.toggle("pick", i !== null);
+    $$("g", box).forEach((g) => g.classList.toggle("on", g.dataset.e === i));
+    $$("button", list).forEach((b) => {
+      b.classList.toggle("on", b.dataset.e === i);
+      b.setAttribute("aria-pressed", b.dataset.e === selected);
+    });
+    readout.textContent = i === null
+      ? `${total} hours across ${ev.length} events`
+      : `${ev[i].name} · ${ev[i].hours} hours`;
+  }
   draw();
   new ResizeObserver(draw).observe(box);
-  list.innerHTML = ev
-    .map(
-      (e, i) =>
-        `<li><button type="button" data-e="${i}"><b>${e.hours}</b><span>${esc(e.name)}</span></button></li>`,
-    )
-    .join("");
-  const light = (i) => {
-    box.classList.toggle("pick", i !== null);
-    $$("polygon", box).forEach((p) => p.classList.toggle("on", p.dataset.e === i));
-    $$("button", list).forEach((b) => b.classList.toggle("on", b.dataset.e === i));
-  };
   for (const el of [box, list]) {
     el.addEventListener("pointerover", (e) => {
-      const t = e.target.closest("[data-e]");
-      light(t ? t.dataset.e : null);
+      if (e.pointerType !== "mouse") return;
+      const cell = e.target.closest("[data-e]");
+      if (cell) light(cell.dataset.e);
     });
-    el.addEventListener("pointerleave", () => light(null));
+    el.addEventListener("pointerleave", () => light(selected));
+    el.addEventListener("click", (e) => {
+      const cell = e.target.closest("[data-e]");
+      if (!cell) return;
+      selected = selected === cell.dataset.e ? null : cell.dataset.e;
+      light(selected);
+    });
   }
   list.addEventListener("focusin", (e) => light(e.target.dataset.e));
-  list.addEventListener("focusout", () => light(null));
-  list.addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (b) light(b.dataset.e);
-  });
+  list.addEventListener("focusout", () => light(selected));
 }
 
 // ---------- Contact: writes the message for you, then hands it to Gmail or the mail app ----------
@@ -270,7 +287,7 @@ if ($("#contact")) {
   };
   go.textContent = touchy ? "Open in your mail app" : "Open in Gmail";
   const ask = new URLSearchParams(location.search).get("about");
-  if (hint[ask]) $(`input[value="${ask}"]`, form).checked = true;
+  if (Object.hasOwn(hint, ask)) $(`input[value="${ask}"]`, form).checked = true;
   form.addEventListener("input", sync);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -368,7 +385,7 @@ if ($("#flight")) {
           : h
             ? [[h, h === 1 ? "student hour" : "student hours"]]
             : [];
-        return `<li class="stop${new Date(s.date + "T23:59") > today ? " next" : ""}"><time class="when" datetime="${s.date}">${FTC.date(s.date, { month: "short" })}<b>${FTC.date(s.date, { day: "numeric" })}</b></time><article><h3>${esc(s.name)}</h3><p>${tidy(s.place)}</p>${s.text ? `<p>${esc(s.text)}</p>` : ""}${s.photo ? `<div class="pic"><img src="images/photos/${s.photo[0]}.webp" width="${s.photo[1]}" height="${s.photo[2]}" alt="" loading="lazy"></div>` : ""}</article><div class="aside n${side.length}">${side.map(([b, t]) => `<div data-cell><b>${b}</b><span>${t}</span></div>`).join("")}${side.length === 1 ? `<i data-cell>${BEE_SVG}</i><i data-cell></i>` : ""}</div></li>`;
+        return `<li class="stop${new Date(s.date + "T23:59") > today ? " next" : ""}"><time class="when" datetime="${s.date}">${FTC.date(s.date, { month: "short" })}<b>${FTC.date(s.date, { day: "numeric" })}</b></time><article><h3>${esc(s.name)}</h3><p>${tidy(s.place)}</p>${s.text ? `<p>${esc(s.text)}</p>` : ""}${s.photo ? `<div class="pic"><img src="images/photos/${s.photo[0]}.webp" width="${s.photo[1]}" height="${s.photo[2]}" alt="" loading="lazy"></div>` : ""}</article><div class="aside n${side.length}">${side.map(([b, t]) => `<div data-cell><b>${b}</b><span>${t}</span></div>`).join("")}${side.length === 1 ? eventCells(s.name) : ""}</div></li>`;
       })
       .join("");
     const iso = new Date(today - today.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -391,16 +408,96 @@ if ($("#flight")) {
   document.addEventListener("calmchange", fly);
 }
 
-// ---------- Resources: filter as you type ----------
-if ($("#find"))
-  $("#find").oninput = (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    $$(".lib").forEach((l) => {
-      const all = $("h2", l).textContent.toLowerCase().includes(q);
-      $$("li", l).forEach((li) => {
-        li.hidden = !all && !li.textContent.toLowerCase().includes(q);
-      });
-      l.hidden = $$("li", l).every((li) => li.hidden);
+// Select a partner locally before following their external link.
+if ($("#sponsor-list") && SPONSORS.length) {
+  const list = $("#sponsor-list"),
+    grid = $(".partner-grid"),
+    controls = $(".partner-controls"),
+    cards = $$("li", list);
+  let selected = 0;
+  function show(index) {
+    selected = (index + cards.length) % cards.length;
+    cards.forEach((card, i) => {
+      card.hidden = i !== selected;
+      grid.children[i].setAttribute("aria-pressed", i === selected);
     });
-    $("#none").hidden = $$(".lib").some((l) => !l.hidden);
+    $(".partner-index").textContent = [selected + 1, cards.length].map((n) => String(n).padStart(2, "0")).join(" / ");
+  }
+  SPONSORS.forEach((s, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", s.name);
+    button.setAttribute("aria-controls", list.id);
+    button.innerHTML = s.logo
+      ? `<img src="images/sponsors/${esc(s.logo)}" alt="" style="--lw:${s.w || 70}">`
+      : `<span>${esc(s.name)}</span>`;
+    button.onclick = () => show(i);
+    grid.append(button);
+  });
+  for (const button of $$("button", controls)) {
+    button.onclick = () => show(selected + Number(button.dataset.direction));
+  }
+  grid.onkeydown = (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    show(selected + step);
+    grid.children[selected].focus();
   };
+  grid.hidden = controls.hidden = false;
+  $(".showcase").classList.add("interactive");
+  show(0);
+  list.setAttribute("aria-live", "polite");
+  list.setAttribute("aria-atomic", "true");
+}
+
+// Combine the selected topic with all words in the search.
+if ($("#find")) {
+  const field = $("#find"),
+    topics = $("#topics"),
+    groups = $$(".lib"),
+    entries = groups.map((group) =>
+      $$("li", group).map((item) => ({
+        item,
+        words: [group.dataset.topic, $("h2", group).textContent, ...Array.from($("a", item).childNodes, n => n.textContent)]
+          .join(" ").toLowerCase(),
+      })),
+    );
+  let topic = 0;
+  function filter() {
+    const terms = field.value.toLowerCase().trim().split(/\s+/);
+    let count = 0;
+    entries.forEach((items, i) => {
+      let visible = 0;
+      for (const { item, words } of items) {
+        item.hidden = (topic !== 0 && topic !== i + 1) || !terms.every((t) => words.includes(t));
+        if (!item.hidden) visible++;
+      }
+      groups[i].hidden = !visible;
+      count += visible;
+    });
+    $("#none").hidden = count !== 0;
+    $("#result-count").textContent = count + (count === 1 ? " resource" : " resources");
+    $$("button", topics).forEach((btn, i) => btn.setAttribute("aria-pressed", i === topic));
+  }
+  ["All", ...groups.map((group) => group.dataset.topic)].forEach((text, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.onclick = () => {
+      topic = i;
+      filter();
+    };
+    topics.append(button);
+  });
+  $("#none button").onclick = () => {
+    topic = 0;
+    field.value = "";
+    filter();
+    field.focus();
+  };
+  $(".resource-search").hidden = $(".resource-tools").hidden = false;
+  field.oninput = filter;
+  addEventListener("pageshow", filter);
+  filter();
+}

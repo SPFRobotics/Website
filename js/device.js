@@ -1,33 +1,15 @@
-// Computer or phone view. The home page asks once and the answer is remembered; a button in the
-// footer switches it. The computer view is the site as it always was. The phone view adds
-// css/phone.css rules (all under html[data-device="phone"]), a tab bar at the bottom, and
-// lighter drawing: fewer pixels, no 3D shadows and the photo robot tour.
-// Loaded in <head> before anything draws, so the page never flashes the other view.
+// Respect the browser's requested site mode on each page load, including
+// Safari's desktop (Mac) and mobile (iPhone/iPad) user agents.
 (() => {
-  const KEY = "rr-device";
-  const read = () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  };
-  const save = (mode) => {
-    try {
-      localStorage.setItem(KEY, mode);
-    } catch {}
-  };
-  const mode = read();
-  const phone = mode === "phone";
-  window.RR_PHONE = phone;
-  // Canvas size cap: phones draw at most 1.5 pixels per CSS pixel.
-  window.rrPixels = (cap = 2) => Math.min(phone ? Math.min(cap, 1.5) : cap, devicePixelRatio || 1);
-  if (phone) document.documentElement.dataset.device = "phone";
+  const phone =
+    navigator.userAgentData?.mobile ?? /iPhone|iPod|iPad|Mobi/i.test(navigator.userAgent);
+  // Older browsers can use the compact header menu if dialogs are unavailable.
+  const useTabs = phone && !!window.HTMLDialogElement?.prototype.showModal;
+  if (useTabs) document.documentElement.dataset.device = "phone";
 
-  const choose = (next) => {
-    save(next);
-    if ((next === "phone") !== phone) location.reload();
-  };
+  // Keep touch hardware inexpensive to render even in desktop view.
+  window.RR_LIGHT = phone || matchMedia("(pointer: coarse)").matches;
+  window.rrPixels = (cap = 2) => Math.min(cap, window.RR_LIGHT ? 1.5 : 2, devicePixelRatio || 1);
 
   const icon = (d) =>
     `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -45,125 +27,91 @@
     more: icon(
       '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
     ),
-    computer: icon(
-      '<rect x="2.5" y="4" width="19" height="12.5" rx="1.8"/><path d="M8 20.5h8M12 16.5v4"/>',
-    ),
-    phone: icon('<rect x="6.5" y="2" width="11" height="20" rx="2.6"/><path d="M10.5 18.5h3"/>'),
   };
 
-  // ---------- Phone: tab bar and the "More" sheet ----------
+  // Keep the Team group together, just as it is in the desktop menu.
   function phoneShell(page) {
-    const flat = MENU.flatMap((item) => (Array.isArray(item[1]) ? item[1] : [item]));
-    const teamPages = ["team.html", "club.html", "alumni.html"];
+    const team = MENU.find(
+      ([, to]) => Array.isArray(to) && to.some(([, href]) => href === "team.html"),
+    )?.[1];
     const tabs = [
       ["Home", "index.html", "home"],
       ["Season", "season.html", "season"],
-      ["Team", "team.html", "team"],
+      ["Team", team ?? "team.html", "team"],
       ["Record", "record.html", "record"],
     ];
-    const inTabs = (url) => tabs.some(([, href]) => href === url) || url === "team.html";
-    const extra = [...flat.filter(([, url]) => !inTabs(url)), ["Contact us", "contact.html"]];
-    const isOn = (href) => href === page || (href === "team.html" && teamPages.includes(page));
-    const moreOn = extra.some(([, url]) => url === page) && !teamPages.includes(page);
+    const extra = MENU.filter(([, to]) => !tabs.some(([, href]) => href === to)).flatMap((item) =>
+      Array.isArray(item[1]) ? item[1] : [item],
+    );
+    extra.push(["Contact us", "contact.html"]);
+    tabs.push(["More", extra, "more"]);
 
     const bar = document.createElement("nav");
     bar.className = "tabbar";
     bar.setAttribute("aria-label", "Main");
-    bar.innerHTML =
-      tabs
-        .map(
-          ([name, href, ic]) =>
-            `<a href="${href}"${isOn(href) ? ' aria-current="page"' : ""}>${ICONS[ic]}<span>${name}</span></a>`,
-        )
-        .join("") +
-      `<button type="button" aria-expanded="false" aria-controls="more-sheet"${moreOn ? ' class="on"' : ""}>${ICONS.more}<span>More</span></button>`;
-
-    const sheet = document.createElement("div");
-    sheet.className = "msheet";
-    sheet.id = "more-sheet";
-    sheet.hidden = true;
-    sheet.innerHTML = `<div class="msheet-back" data-close></div>
-      <div class="msheet-card" role="dialog" aria-modal="true" aria-label="More pages">
-        <span class="msheet-grip" aria-hidden="true"></span>
-        <div class="msheet-links">${extra
-          .map(
-            ([name, href]) =>
-              `<a href="${href}"${href === page ? ' aria-current="page"' : ""}>${name}</a>`,
-          )
-          .join("")}</div>
-        <button type="button" class="msheet-switch" data-switch>${ICONS.computer}Use the computer view</button>
-        <button type="button" class="msheet-close" data-close>Close</button>
-      </div>`;
-
-    const more = bar.querySelector("button");
-    const setOpen = (open) => {
-      more.setAttribute("aria-expanded", open);
-      if (open) {
-        sheet.hidden = false;
-        requestAnimationFrame(() => sheet.classList.add("open"));
-        sheet.querySelector("a, button").focus({ preventScroll: true });
+    for (const [name, to, key] of tabs) {
+      const group = Array.isArray(to);
+      const tab = document.createElement(group ? "button" : "a");
+      tab.innerHTML = `${ICONS[key]}<span>${name}</span>`;
+      bar.append(tab);
+      if (group) {
+        tab.type = "button";
+        if (to.some(([, href]) => href === page)) tab.setAttribute("aria-current", "true");
+        const triggers = [tab];
+        if (key === "team") triggers.push(...document.querySelectorAll("[data-team-menu]"));
+        addSheet(key, key === "team" ? "Meet the team" : "More pages", to, triggers);
       } else {
-        sheet.classList.remove("open");
-        setTimeout(() => {
-          if (!sheet.classList.contains("open")) sheet.hidden = true;
-        }, 220);
+        tab.href = to;
+        if (to === page) tab.setAttribute("aria-current", "page");
       }
-    };
-    more.onclick = () => setOpen(more.getAttribute("aria-expanded") !== "true");
-    sheet.addEventListener("click", (e) => {
-      if (e.target.closest("[data-close]")) setOpen(false);
-      if (e.target.closest("[data-switch]")) choose("computer");
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !sheet.hidden) {
-        setOpen(false);
-        more.focus();
-      }
-    });
-    document.body.append(bar, sheet);
-  }
+    }
+    document.body.append(bar);
 
-  // ---------- Home page, first visit: which view? ----------
-  function ask() {
-    const dlg = document.createElement("dialog");
-    dlg.className = "device-ask";
-    dlg.setAttribute("aria-labelledby", "device-ask-title");
-    const guess = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
-    dlg.innerHTML = `<form method="dialog">
-        <img src="images/mark.svg" width="54" height="54" alt="">
-        <h2 id="device-ask-title">How are you visiting?</h2>
-        <p>We’ll set the site up for your screen. You can switch any time at the bottom of the page.</p>
-        <div class="device-pick">
-          <button value="computer"${guess ? "" : " autofocus"}>${ICONS.computer}<b>Computer</b><small>The full site with the 3D robot and match</small></button>
-          <button value="phone"${guess ? " autofocus" : ""}>${ICONS.phone}<b>Phone</b><small>Made for touch, lighter and quicker</small></button>
+    function addSheet(key, title, links, triggers) {
+      const sheet = document.createElement("dialog");
+      sheet.className = "msheet";
+      sheet.id = key + "-sheet";
+      sheet.setAttribute("aria-labelledby", sheet.id + "-title");
+      sheet.innerHTML = `<div class="msheet-card">
+        <div class="msheet-title">
+          <h2 id="${sheet.id}-title">${title}</h2>
+          <button type="button" class="msheet-close">Close</button>
         </div>
-      </form>`;
-    dlg.addEventListener("close", () => {
-      if (dlg.returnValue) choose(dlg.returnValue);
-      dlg.remove();
+        <div class="msheet-links">${links
+          .map(([name, href], i) => {
+            const current = href === page ? ' aria-current="page"' : "";
+            return `<a href="${esc(href)}"${current}${i === 0 ? " autofocus" : ""}>${esc(name)}</a>`;
+          })
+          .join("")}</div>
+      </div>`;
+      document.body.append(sheet);
+      const expanded = (open) => {
+        for (const trigger of triggers) trigger.setAttribute("aria-expanded", open);
+      };
+      for (const trigger of triggers) {
+        trigger.setAttribute("aria-controls", sheet.id);
+        trigger.setAttribute("aria-haspopup", "dialog");
+        trigger.addEventListener("click", (e) => {
+          if (trigger.href && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+          e.preventDefault();
+          // Safari doesn't always focus a tapped button. Give the native
+          // dialog a return point, including when opened from the home page.
+          trigger.focus({ preventScroll: true });
+          sheet.showModal();
+          expanded(true);
+        });
+      }
+      expanded(false);
+      sheet.onclick = (e) => {
+        if (e.target === sheet || e.target.closest(".msheet-close, a")) sheet.close();
+      };
+      sheet.onclose = () => expanded(false);
+    }
+  }
+
+  if (useTabs) {
+    document.addEventListener("DOMContentLoaded", () => {
+      phoneShell(location.pathname.split("/").pop() || "index.html");
     });
-    document.body.append(dlg);
-    dlg.showModal();
   }
-
-  // ---------- Footer: switch views ----------
-  function footerSwitch() {
-    const spot = document.querySelector(".foot-do");
-    if (!spot) return;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "view-btn";
-    btn.innerHTML = phone
-      ? `${ICONS.computer}Use the computer view`
-      : `${ICONS.phone}Use the phone view`;
-    btn.onclick = () => choose(phone ? "computer" : "phone");
-    spot.append(btn);
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    const page = location.pathname.split("/").pop() || "index.html";
-    footerSwitch();
-    if (phone) phoneShell(page);
-    if (!mode && page === "index.html" && typeof HTMLDialogElement === "function") ask();
-  });
 })();

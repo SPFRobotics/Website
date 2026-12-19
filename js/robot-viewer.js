@@ -12,26 +12,27 @@ import {
 } from "./cad.js";
 import { createFx } from "./tour-fx.js";
 
+const SLIDE = 0.13;
 const wheels = ["wheelFrontLeft", "wheelRearLeft", "wheelFrontRight", "wheelRearRight"];
 // Camera for each chapter: azimuth, elevation, distance, target, highlighted parts.
 export const shots = {
-  full: [34, 17, 1.3, [0, 0.17, 0.02], []],
-  wedges: [24, 40, 0.92, [0.07, 0.06, 0.22], ["wedges", "roller", "tubing", "intake"]],
-  intake: [58, 7, 0.6, [0.035, 0.1, 0.16], ["roller", "tubing", "intake", "wedges"]],
-  transfer: [62, 52, 0.82, [0.05, 0.13, -0.07], ["liftHigh", "liftLow", "liftFront", "transfer"]],
+  full: [34, 17, 1.5, [0, 0.2, 0], []],
+  wedges: [24, 40, 1.23, [0.025, 0.13, 0.09], ["wedges", "roller", "tubing", "intake"]],
+  intake: [58, 7, 0.87, [0.025, 0.12, 0.13], ["roller", "tubing", "intake", "wedges"]],
+  transfer: [62, 52, 1.32, [0.015, 0.17, -0.025], ["liftHigh", "liftLow", "liftFront", "transfer"]],
   launcher: [
     -60,
     30,
-    0.95,
-    [-0.01, 0.17, -0.118],
+    1.36,
+    [-0.01, 0.18, -0.045],
     ["launcher", "flyA", "flyB", "gatePollen", "gateNectar"],
   ],
-  flower: [66, 11, 1.85, [0, 0.19, 0.12], ["flower"]],
-  camera: [-65, 26, 0.45, [0, 0.36, -0.086], ["vision"]],
-  hubs: [93, 15, 0.8, [0.145, 0.27, -0.061], ["electronics"]],
-  drive: [-62, 12, 1.05, [-0.12, 0.07, -0.04], wheels],
+  flower: [66, 11, 2.32, [0, 0.25, -0.035], ["flower"]],
+  camera: [-65, 26, 0.68, [0, 0.32, -0.08], ["vision"]],
+  hubs: [93, 15, 1.04, [0.09, 0.24, -0.045], ["electronics"]],
+  drive: [-62, 12, 1.48, [-0.04, 0.15, -0.02], wheels],
   // The last chapter: the whole robot, free to spin, zoom and explore.
-  explore: [30, 20, 1.35, [0, 0.17, 0.02], []],
+  explore: [30, 20, 1.5, [0, 0.2, 0], []],
 };
 const chapterOf = {
   roller: "intake",
@@ -285,7 +286,7 @@ function flowerModel() {
   return group;
 }
 
-function floor() {
+function floor(light) {
   const group = new T.Group();
   const catcher = new T.Mesh(
     new T.PlaneGeometry(4, 4),
@@ -299,14 +300,24 @@ function floor() {
       transparent: true,
       depthWrite: false,
       vertexShader:
-        "varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+        `varying vec2 p;
+        varying vec4 clip;
+        void main() {
+          p = position.xy;
+          clip = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+          gl_Position = clip;
+        }`,
       fragmentShader: `varying vec2 p;
+        varying vec4 clip;
         float lines(float size, float width) {
           vec2 g = abs(fract(p / size - .5) - .5) / fwidth(p / size);
           return 1. - min(min(g.x, g.y) / width, 1.);
         }
         void main() {
           float fade = 1. - smoothstep(.35, 1.45, length(p));
+          // Only the floor grid softens at the canvas edges.
+          vec2 edge = abs(clip.xy / clip.w);
+          fade *= 1. - smoothstep(.72, 1., max(edge.x, edge.y));
           float a = max(lines(.1, 1.) * .16, lines(.6, 1.6) * .42) * fade;
           gl_FragColor = vec4(.62, .7, 1., a);
         }`,
@@ -327,7 +338,8 @@ function floor() {
   );
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.001;
-  group.add(grid, catcher, blob);
+  if (!light) group.add(grid, catcher);
+  group.add(blob);
   return { group, blob };
 }
 
@@ -354,15 +366,20 @@ function ball(kind) {
 }
 
 export async function createViewer(stage, url, { calm, onFailure, onPick, label }) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.shadowMap.enabled = true;
+  const light = window.RR_LIGHT;
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: !light,
+    powerPreference: light ? "low-power" : "default",
+  });
+  renderer.shadowMap.enabled = !light;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "img");
   canvas.setAttribute(
     "aria-label",
-    "Team 17670 robot. Drag or use the arrow keys to rotate. Select a part to learn about it.",
+    "Team 17670 robot. Yellow dashes trace pollen shots and blue dashes trace nectar shots. Drag or use the arrow keys to rotate. Select a part to learn about it.",
   );
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(32, 1, 0.01, 10);
@@ -372,7 +389,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   scene.add(new T.HemisphereLight("#ffffff", "#6573b6", 0.85));
   const key = new T.DirectionalLight("#fff3df", 2.3);
   key.position.set(1.1, 2.6, 1.7);
-  key.castShadow = true;
+  key.castShadow = !light;
   key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, {
     left: -0.5,
@@ -390,7 +407,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   const fill = new T.DirectionalLight("#ffffff", 0.55);
   fill.position.set(-1.5, 0.6, 2);
   scene.add(key, rim, fill);
-  const ground = floor();
+  const ground = floor(light);
   scene.add(ground.group);
 
   const balls = { pollen: ball("pollen"), nectar: ball("nectar") };
@@ -403,6 +420,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   const routes = kinds.map((kind) => {
     const points = [];
     for (let i = 0; i <= 160; i++) points.push(piecePosition(i / 160, kind));
+    const release = points.length - 1;
     for (let i = 1; i <= 24; i++) points.push(released(kind, i * 0.05));
     const line = new T.Line(
       new T.BufferGeometry().setFromPoints(points),
@@ -411,14 +429,15 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
         dashSize: 0.012,
         gapSize: 0.009,
         transparent: true,
-        opacity: 0.6,
+        opacity: 0,
         depthTest: false,
+        depthWrite: false,
       }),
     );
     line.computeLineDistances();
     line.renderOrder = 2;
     scene.add(line);
-    return line;
+    return { kind, line, release };
   });
 
   let chapter = "full",
@@ -430,24 +449,29 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     clock = 0,
     chapterTime = 0,
     lastTouch = -1e9,
-    pull = 1;
+    zoomed = false;
   const mech = { intake: 0, lift: 0, fly: 0, wheels: [0, 0, 0, 0] };
   let ramp = 0,
     rampLevel = 0,
     drive = 1;
-  const target = new T.Vector3(...shots.full[3]),
+  // The sphere around the CAD bounds fits from every orbit angle. Use the
+  // shorter canvas dimension for the field of view, leaving a gutter for labels.
+  const bounds = new T.Box3().setFromObject(robot.model, true).getBoundingSphere(new T.Sphere());
+  const halfAngle = T.MathUtils.degToRad(cam.fov / 2) * 0.88;
+  const fit = Math.max(shots.full[2], bounds.radius / Math.sin(halfAngle));
+  const target = bounds.center.clone(),
     desired = target.clone();
-  let [theta, phi, radius] = shots.full;
+  let [theta, phi] = shots.full;
+  let radius = fit;
   let az = theta,
     el = phi,
     distance = radius,
     spinVelocity = 0;
-  const fx = createFx({ scene, renderer, robot, cam, stage, target });
-  fx.hold(calm());
+  const fx = createFx({ scene, renderer, robot, cam, stage, light, routes });
+  fx.setChapter(chapter);
   let size = [1, 1],
     flight = null,
-    kick = 0,
-    revealed = false;
+    kick = 0;
   // Mouse position over the stage, for a little parallax.
   const look = { x: 0, y: 0, sx: 0, sy: 0 };
 
@@ -576,7 +600,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     // Drive: slide sideways and back. Mecanum wheels turn in opposite pairs.
     let slide = 0;
     if (chapter === "drive" && !still)
-      slide = 0.13 * Math.sin(chapterTime * 1.25) * Math.min(1, chapterTime / 0.8);
+      slide = SLIDE * Math.sin(chapterTime * 1.25) * Math.min(1, chapterTime / 0.8);
     const w = (slide - robot.model.position.x) / 0.052;
     robot.model.position.x = ground.blob.position.x = slide;
     mech.wheels[0] += w;
@@ -610,9 +634,9 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     }
     robot.flex(spheres, dt);
     // Route lines fade in and out with their chapters.
-    const shown = ["full", "intake", "transfer", "launcher"].includes(chapter) ? 0.6 : 0;
+    const shown = ["full", "intake", "transfer", "launcher"].includes(chapter) ? 0.9 : 0;
     let fading = false;
-    for (const line of routes) {
+    for (const { line } of routes) {
       const m = line.material;
       m.opacity = still ? shown : m.opacity + (shown - m.opacity) * (1 - Math.exp(-dt * 6));
       if (Math.abs(m.opacity - shown) < 0.01) m.opacity = shown;
@@ -629,7 +653,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   }
   // Rest: after a while with nobody scrolling or pointing at the robot, stop
   // drawing frames until they come back.
-  const REST = 25;
+  const REST = light ? 12 : 25;
   let lastActive = 0,
     resting = false;
   function wake() {
@@ -642,7 +666,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   }
   // Quality: start at up to 1.5 pixels per CSS pixel, and drop to 1 if frames
   // come slowly, so slower computers stay smooth.
-  let quality = 1.5,
+  let quality = light ? 1 : 1.5,
     slowFrames = 0,
     frames = 0;
   function measure(dt) {
@@ -656,16 +680,19 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   function render(now) {
     pending = 0;
     if (!visible) return;
+    // Limit GPU work on high-refresh touch screens, including during a drag.
+    if (stamp && now - stamp < 1000 / (light ? 30 : 60) - 1) return request();
     const dt = stamp ? Math.min(0.05, (now - stamp) / 1000) : 1 / 60;
     stamp = now;
     const still = calm();
     clock += dt;
-    if (!grab && Math.abs(spinVelocity) > 0.5) {
+    if (!still && !pointers.size && Math.abs(spinVelocity) > 0.5) {
       az += spinVelocity * dt;
       spinVelocity *= Math.exp(-dt * 3.2);
     }
     // The whole robot turns slowly until someone takes over.
-    if (!still && !grab && clock - lastTouch > 4) az += ({ full: 5, explore: 7 }[chapter] ?? 0) * dt;
+    if (playing && !still && !pointers.size && clock - lastTouch > 4)
+      az += ({ full: 5, explore: 7 }[chapter] ?? 0) * dt;
     // Between chapters the camera flies on an arc: it eases out, rises and
     // pulls back a little mid-way, then settles on the new part.
     let lift = 0,
@@ -703,7 +730,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
       0.015;
     cam.position
       .setFromSphericalCoords(
-        (radius / Math.min(cam.aspect, 1)) * pull * (1 + push - 0.018 * kick),
+        (radius / Math.min(cam.aspect, 1)) * (1 + push - 0.018 * kick),
         T.MathUtils.degToRad(90 - Math.min(86, phi + lift - look.sy * 3)),
         T.MathUtils.degToRad(theta - look.sx * 5),
       )
@@ -712,8 +739,8 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     const fading = animate(dt);
     renderer.render(scene, cam);
     measure(dt);
-    resting = !still && !moving && !fading && !grab && clock - lastActive > REST;
-    if (!resting && (!still || moving || fading)) request();
+    resting = !still && !moving && !fading && !pointers.size && clock - lastActive > REST;
+    if (!resting && ((!still && playing) || moving || fading || flight)) request();
   }
 
   // Start a flight from where the camera is now to az, el and distance.
@@ -734,12 +761,23 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
             push: Math.min(0.25, span / 300),
           };
   }
+  function fitRobot() {
+    desired.copy(bounds.center);
+    distance = fit;
+    if (chapter === "flower") {
+      desired.z += FLOWER.away / 2;
+      distance += Math.abs(FLOWER.away) / (2 * Math.sin(halfAngle));
+    }
+    if (chapter === "drive") distance += SLIDE / Math.sin(halfAngle);
+  }
   function frame(length) {
     const shot = shots[chapter];
     // Take the short way round, however far the robot has been spun.
     az = shot[0] + 360 * Math.round((theta - shot[0]) / 360);
     [, el, distance] = shot;
-    desired.fromArray(shot[3]);
+    zoomed = false;
+    if (chapter === "full" || chapter === "explore") fitRobot();
+    else desired.fromArray(shot[3]);
     spinVelocity = 0;
     fly(length);
     request();
@@ -751,7 +789,8 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     chapterTime = 0;
     chosen = [];
     robot.isolate(shots[id][4], !calm());
-    if (revealed) fx.setChapter(id);
+    fx.setChapter(id);
+    tip.hidden = true;
     stage.classList.toggle("exploring", id === "explore");
     if (id === "explore") hint.hidden = false;
     for (const kind of kinds) balls[kind].userData.last = null;
@@ -788,6 +827,12 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     const hit = ray.intersectObjects(robot.pickable, false)[0];
     return hit ? (chapterOf[hit.object.userData.part] ?? null) : null;
   }
+  function showTip(id, e) {
+    const r = stage.getBoundingClientRect();
+    tip.textContent = label(id);
+    tip.style.left = T.MathUtils.clamp(e.clientX - r.left, 0, r.width - tip.offsetWidth - 20) + "px";
+    tip.style.top = Math.max(e.clientY - r.top, tip.offsetHeight * 1.3 + 4) + "px";
+  }
   function preview(id, e) {
     picked = id;
     robot.hover(id ? shots[id][4] : []);
@@ -795,12 +840,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     // A part chosen while exploring keeps its label until another is chosen.
     if (!id && chosen.length) return request();
     tip.hidden = !id;
-    if (id) {
-      const r = stage.getBoundingClientRect();
-      tip.textContent = label(id);
-      tip.style.left = e.clientX - r.left + "px";
-      tip.style.top = e.clientY - r.top + "px";
-    }
+    if (id) showTip(id, e);
     request();
   }
   canvas.onpointerdown = (e) => {
@@ -808,6 +848,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     lastTouch = clock;
     moved = 0;
+    spinVelocity = 0;
     flight = null;
     hint.hidden = true;
     if (pointers.size === 2) {
@@ -827,11 +868,12 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     lastTouch = clock;
     if (pinch && pointers.size === 2) {
+      zoomed = true;
       const [a, b] = [...pointers.values()];
       distance = T.MathUtils.clamp(
         (pinch.distance * pinch.gap) / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)),
         0.25,
-        2.4,
+        3,
       );
       request();
       return;
@@ -842,6 +884,8 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     grab.vx = (next - az) / Math.max(0.008, (now - grab.t) / 1000);
     grab.t = now;
     moved = Math.max(moved, Math.abs(grab.x - e.clientX) + Math.abs(e.clientY - grab.y));
+    // Return to a whole-robot orbit on drag, preserving deliberate zoom.
+    if (moved >= 6 && !zoomed) fitRobot();
     az = next;
     el = T.MathUtils.clamp(grab.el + (e.clientY - grab.y) * 0.38, 0, 86);
     if (picked) preview(null, e);
@@ -855,12 +899,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
         chosen = id && chosen !== shots[id][4] ? shots[id][4] : [];
         robot.isolate(chosen, !calm());
         tip.hidden = !chosen.length;
-        if (chosen.length) {
-          const r = stage.getBoundingClientRect();
-          tip.textContent = label(id);
-          tip.style.left = e.clientX - r.left + "px";
-          tip.style.top = e.clientY - r.top + "px";
-        }
+        if (chosen.length) showTip(id, e);
         request();
       } else if (id) onPick(id);
     } else if (grab && performance.now() - grab.t < 90)
@@ -881,6 +920,7 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     if (!turn && !tilt) return;
     e.preventDefault();
     lastTouch = clock;
+    if (!zoomed) fitRobot();
     az += turn || 0;
     el = T.MathUtils.clamp(el + (tilt || 0), 0, 86);
     request();
@@ -891,7 +931,8 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
         const factor = +button.dataset.zoom;
         lastTouch = clock;
         if (!factor) return frame();
-        distance = T.MathUtils.clamp(distance * factor, 0.25, 2.4);
+        zoomed = true;
+        distance = T.MathUtils.clamp(distance * factor, 0.25, 3);
         request();
       }),
   );
@@ -902,8 +943,6 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
     renderer.setPixelRatio(Math.min(quality, devicePixelRatio));
     renderer.setSize(w, h, false);
     cam.aspect = w / h;
-    // Narrow screens: step back so the whole robot fits with a margin.
-    pull = w < 600 ? 1.22 : 1;
     cam.updateProjectionMatrix();
     size = [w, h];
     fx.resize(w, h);
@@ -926,28 +965,6 @@ export async function createViewer(stage, url, { calm, onFailure, onPick, label 
   stage.addEventListener("wheel", wake, { passive: true });
   canvas.addEventListener("keydown", wake);
   stage.addEventListener("pointerleave", () => (look.x = look.y = 0));
-  // The first time most of the stage is on screen, a scan line builds the
-  // robot from the floor up while the camera swoops in.
-  const entrance = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting) return;
-      entrance.disconnect();
-      const show = () => {
-        revealed = true;
-        fx.setChapter(chapter);
-      };
-      if (calm()) return fx.hold(true), show();
-      fx.entrance(show);
-      theta = az - 80;
-      phi = Math.min(80, el + 30);
-      radius = distance * 1.9;
-      fly(2.4);
-      request();
-    },
-    { threshold: 0.45 },
-  );
-  entrance.observe(stage);
-  document.addEventListener("calmchange", () => calm() && fx.hold(true));
   return {
     setChapter,
     resume,

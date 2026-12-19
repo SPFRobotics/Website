@@ -4,13 +4,20 @@ import { setupTour } from "./robot.js";
 
 const calm = () => document.documentElement.classList.contains("calm");
 function near(element, callback) {
+  // On touch devices, skip scenes that only pass through during a fast swipe.
+  let timer;
+  function load() {
+    observer.disconnect();
+    callback();
+  }
   const observer = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      callback();
+    (entries) => {
+      clearTimeout(timer);
+      if (!entries[entries.length - 1].isIntersecting) return;
+      if (window.RR_LIGHT) timer = setTimeout(load, 120);
+      else load();
     },
-    { rootMargin: "360px 0px" },
+    { rootMargin: window.RR_LIGHT ? "-54px 0px -62px" : "360px 0px" },
   );
   observer.observe(element);
 }

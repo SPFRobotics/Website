@@ -83,10 +83,11 @@ export function setupReplay(shell, urls, near, calm) {
     visible = false,
     started = false,
     last = 0,
+    lastDraw = 0,
     pending = 0,
     dirty = true,
     moving = true,
-    autoplay = false,
+    queuedMoment = null,
     field,
     match,
     plot;
@@ -102,10 +103,6 @@ export function setupReplay(shell, urls, near, calm) {
   const fold = () => phaseList && (phaseList.open = wide.matches);
   wide.addEventListener("change", fold);
   fold();
-  // On wide screens the list can't be folded, even from the keyboard.
-  phaseList?.addEventListener("toggle", () => {
-    if (wide.matches && !phaseList.open) phaseList.open = true;
-  });
   function labelPhases() {
     const at = plot.story.moments;
     // Time from the start of the match, so the list reads in order.
@@ -176,6 +173,9 @@ export function setupReplay(shell, urls, near, calm) {
   }
   function frame(now) {
     pending = 0;
+    if (!visible || document.hidden) return;
+    if (window.RR_LIGHT && now - lastDraw < 1000 / 30 - 1) return schedule();
+    lastDraw = now;
     const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
     last = now;
     if (playing) {
@@ -200,7 +200,7 @@ export function setupReplay(shell, urls, near, calm) {
       }
     }
     if (plot) overlay();
-    schedule();
+    if (playing || moving) schedule();
   }
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const limit = () => (match.done ? END : Math.max(0, match.ready / match.fps - 0.05));
@@ -212,19 +212,31 @@ export function setupReplay(shell, urls, near, calm) {
     last = performance.now();
     schedule();
   }
-  // Jumping past what has been simulated waits for it, with a note.
-  let seek = null;
+  // Event times depend on the simulation. Keep a phase selected while the
+  // field loads and use its actual time once the complete match is ready.
   const status = shell.querySelector(".sim-status");
-  function play(at = time) {
+  function watchMoment(moment) {
+    queuedMoment = moment;
     if (!field) return;
-    started = true;
-    at = at >= END ? 0 : at;
-    if (at > limit() + 0.1) {
-      seek = at;
+    if (moment !== "opening" && !match.done) {
+      started = true;
+      playing = false;
+      const percent = Math.round((100 * match.ready) / match.frames);
+      text(status, "Working out the rest of the match… " + percent + "%");
       status.hidden = false;
       return;
     }
-    time = at;
+    play(plot.story.moments[moment]);
+  }
+  function play(at = time) {
+    if (!field) {
+      queuedMoment = "opening";
+      return;
+    }
+    queuedMoment = null;
+    status.hidden = true;
+    started = true;
+    time = at >= END ? 0 : at;
     playing = true;
     field.snap();
     refresh();
@@ -238,7 +250,7 @@ export function setupReplay(shell, urls, near, calm) {
   shell.querySelector("#restart").onclick = () => play(0);
   for (const m of shell.querySelectorAll("[data-moment]"))
     m.onclick = () => {
-      play(plot?.story.moments[m.dataset.moment] ?? 0);
+      watchMoment(m.dataset.moment);
       box.scrollIntoView({ block: "nearest", behavior: reduced.matches ? "auto" : "smooth" });
     };
   for (const b of shell.querySelectorAll("[data-view]"))
@@ -248,8 +260,9 @@ export function setupReplay(shell, urls, near, calm) {
       field?.setView(b.dataset.view);
       refresh();
     };
+  slider.disabled = true;
   slider.oninput = () => {
-    seek = null;
+    queuedMoment = null;
     status.hidden = true;
     time = Math.min(+slider.value, limit());
     playing = false;
@@ -258,9 +271,9 @@ export function setupReplay(shell, urls, near, calm) {
   pace.onchange = refresh;
   box.addEventListener("pointermove", (e) => e.buttons && refresh());
   box.addEventListener("pointerdown", refresh);
-  box.addEventListener("wheel", refresh, { passive: true });
+  box.addEventListener("wheel", (e) => (e.shiftKey || e.ctrlKey) && refresh(), { passive: true });
   shell.addEventListener("keydown", (e) => {
-    if (e.target.closest("select, input, button")) return;
+    if (e.target.closest("select, input, button, summary")) return;
     if (e.key === " ") {
       e.preventDefault();
       playing ? pause() : play();
@@ -276,8 +289,7 @@ export function setupReplay(shell, urls, near, calm) {
     event.preventDefault();
     shell.scrollIntoView({ block: "start", behavior: reduced.matches ? "auto" : "smooth" });
     run.focus({ preventScroll: true });
-    if (field) play(0);
-    else autoplay = true;
+    play(0);
   });
 
   shell.hidden = false;
@@ -304,24 +316,13 @@ export function setupReplay(shell, urls, near, calm) {
       const fieldModule = import("./field.js");
       let told = -1;
       match = await simulateMatch(() => {
-        if (seek !== null) {
-          text(
-            status,
-            "Working out the rest of the match… " + Math.round((match.ready / match.frames) * 100) + "%",
-          );
-          if (limit() >= seek) {
-            status.hidden = true;
-            const at = seek;
-            seek = null;
-            play(at);
-          }
-        }
         // Retell the story as more of the match is known.
         if (!plot || (match.ready - told < 60 && !match.done)) return;
         told = match.ready;
         plot = { events: match.events, story: story(match) };
         placeMarks(plot.story.marks);
         labelPhases();
+        if (queuedMoment) watchMoment(queuedMoment);
         shell.style.setProperty("--ready", match.done ? 1 : match.ready / match.frames);
       });
       text(wait, "Setting up the field…");
@@ -330,12 +331,15 @@ export function setupReplay(shell, urls, near, calm) {
       labelPhases();
       const { createField } = await fieldModule;
       field = await createField(box, match, urls);
+      field.setView(shell.querySelector('[data-view][aria-pressed="true"]').dataset.view);
+      slider.disabled = false;
       box.querySelector("canvas").addEventListener("webglcontextlost", unavailable, { once: true });
       wait.remove();
       new ResizeObserver(refresh).observe(box);
       const rect = box.getBoundingClientRect();
       const inView = rect.top < innerHeight * 0.6 && rect.bottom > innerHeight * 0.4;
-      if (autoplay || (inView && !calm() && !reduced.matches)) play(0);
+      if (queuedMoment) watchMoment(queuedMoment);
+      else if (inView && !calm() && !reduced.matches) play(0);
       refresh();
     } catch (err) {
       console.warn("3D replay unavailable", err);

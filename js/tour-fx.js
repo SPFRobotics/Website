@@ -1,8 +1,7 @@
 // Atmosphere for the robot tour: drifting pollen, glowing trails behind
-// the balls, a flash at each launch, a scan line that builds the robot when
-// it first comes into view, and part labels pinned to the model.
+// the balls, a flash at each launch, and part labels pinned to the model.
 import * as T from "./vendor/three.module.min.js";
-import { exitDirection, launchers, radii, rampPoint, sortingBar } from "./cad.js";
+import { exitDirection, launchers, radii, sortingBar } from "./cad.js";
 
 const honey = new T.Color("#ffc629"),
   sky = new T.Color("#8fb6ff");
@@ -101,72 +100,77 @@ function dust(scale) {
   return points;
 }
 
-// The scan: a glowing sheet with a bright ring, rising through the robot.
-function scanSheet() {
-  const sheet = new T.Mesh(
-    new T.PlaneGeometry(1.3, 1.3),
-    new T.ShaderMaterial({
-      uniforms: { strength: { value: 0 } },
-      vertexShader:
-        "varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: `
-        uniform float strength;
-        varying vec2 v;
-        void main() {
-          float d = length(v);
-          float ring = exp(-pow((d - .27) / .004, 2.)) + .3 * exp(-pow((d - .28) / .016, 2.));
-          float fill = (1. - smoothstep(.0, .42, d)) * .22;
-          float grid = step(.92, fract(v.x * 60.)) * .25 * (1. - smoothstep(.1, .3, d));
-          gl_FragColor = vec4(1., .8, .26, (ring + fill + grid) * strength);
-        }`,
-      transparent: true,
-      depthWrite: false,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
-    }),
-  );
-  sheet.rotation.x = -Math.PI / 2;
-  sheet.renderOrder = 6;
-  return sheet;
-}
-
-// Labels for each chapter: an anchor on the model and the real part name.
-// Anchors are part names, or a launcher's measured position.
+// Hints in metres in the resting CAD pose. Bind each one to the nearest
+// triangle on that part once, before the hinges and wheels start moving.
 const notes = {
   full: [
-    ["intake", "Intake"],
-    ["@pollen", "Pollen launcher"],
-    ["@nectar", "Nectar launcher"],
+    ["roller", "Intake", [0, 0.132, 0.138]],
+    ["flyB", "Pollen launcher", launchers.pollen],
+    ["flyA", "Nectar launcher", launchers.nectar],
   ],
-  wedges: [["wedges", "Blue wedges"]],
+  wedges: [["wedges", "Blue wedges", [0.19, 0.05, 0.2]]],
   intake: [
-    ["roller", "Green hub"],
-    ["tubing", "Surgical tubing"],
+    ["roller", "Green hub", [-0.06, 0.132, 0.138]],
+    ["tubing", "Surgical tubing", [0.099, 0.132, 0.138]],
   ],
   transfer: [
-    ["liftLow", "Tubing rollers"],
-    ["#bar", "Sorting bar"],
+    ["liftLow", "Tubing rollers", [0.11, 0.16, -0.054]],
+    [
+      "transfer",
+      "Sorting bar",
+      new T.Vector3(...sortingBar.from).lerp(new T.Vector3(...sortingBar.to), 0.45),
+    ],
   ],
   launcher: [
-    ["gateNectar", "Nectar gate"],
-    ["gatePollen", "Pollen gate"],
-    ["@nectar", "Nectar flywheel"],
+    ["gateNectar", "Nectar gate", [0.012, 0.13, -0.073]],
+    ["gatePollen", "Pollen gate", [0.03, 0.13, -0.164]],
+    ["flyA", "Nectar flywheel", launchers.nectar],
   ],
-  flower: [["#ramp", "Flower ramp"]],
-  camera: [["vision", "Limelight camera"]],
-  hubs: [["electronics", "Control and Expansion Hubs"]],
-  drive: [["wheelFrontLeft", "Mecanum wheel"]],
+  flower: [["flower", "Flower ramp", [0.1, 0.368, 0.147]]],
+  camera: [["vision", "Limelight camera", [0.007, 0.375, -0.087]]],
+  hubs: [["electronics", "Control and Expansion Hubs", [0.17, 0.27, -0.06]]],
+  drive: [["wheelFrontLeft", "Mecanum wheel", [-0.224, 0.052, 0.089]]],
 };
 
-export function createFx({ scene, renderer, robot, cam, stage, target }) {
+function bindAnchor(meshes, part, hint) {
+  const target = Array.isArray(hint) ? new T.Vector3(...hint) : new T.Vector3().copy(hint);
+  const face = new T.Triangle();
+  const point = new T.Vector3();
+  let best = Infinity,
+    anchor;
+  for (const mesh of meshes) {
+    if (mesh.userData.part !== part) continue;
+    // Use the index: the ramp shares a position buffer with the fixed frame.
+    const { index, attributes } = mesh.geometry;
+    const { position } = attributes;
+    const count = index ? index.count : position.count;
+    for (let i = 0; i < count; i += 3) {
+      const a = index ? index.getX(i) : i;
+      const b = index ? index.getX(i + 1) : i + 1;
+      const c = index ? index.getX(i + 2) : i + 2;
+      face.a.fromBufferAttribute(position, a).applyMatrix4(mesh.matrixWorld);
+      face.b.fromBufferAttribute(position, b).applyMatrix4(mesh.matrixWorld);
+      face.c.fromBufferAttribute(position, c).applyMatrix4(mesh.matrixWorld);
+      face.closestPointToPoint(target, point);
+      const distance = point.distanceToSquared(target);
+      if (!Number.isFinite(distance) || distance >= best) continue;
+      best = distance;
+      anchor = { mesh, point: mesh.worldToLocal(point.clone()) };
+    }
+  }
+  return anchor;
+}
+
+export function createFx({ scene, renderer, robot, cam, stage, light, routes }) {
   const scale = { value: 600 };
-  const field = dust(scale);
-  scene.add(field);
+  const field = light ? null : dust(scale);
+  if (field) scene.add(field);
 
   // Trails: the last positions of each ball, shrinking and fading.
   const LENGTH = 26;
   const trails = {};
-  for (const kind of ["pollen", "nectar"]) {
+  const effects = light ? [] : ["pollen", "nectar"];
+  for (const kind of effects) {
     const points = sprites(LENGTH, glow(kind), scale);
     points.material.uniforms.strength.value = 0.7;
     scene.add(points);
@@ -175,7 +179,7 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
 
   // Launch flash: a burst of light and sparks along the exit direction.
   const SPARKS = 18;
-  const bursts = ["pollen", "nectar"].map((kind) => {
+  const bursts = effects.map((kind) => {
     const points = sprites(SPARKS + 1, glow(kind), scale);
     points.visible = false;
     scene.add(points);
@@ -194,127 +198,146 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
     return { kind, points, dirs, age: 1, origin: new T.Vector3() };
   });
 
-  // Clip the whole robot at the scan height until the entrance has played.
-  const cut = new T.Plane(new T.Vector3(0, -1, 0), 10);
-  renderer.localClippingEnabled = true;
-  robot.model.traverse((m) => {
-    if (!m.isMesh) return;
-    for (const mat of [m.material].flat()) {
-      mat.clippingPlanes = [cut];
-      mat.clipShadows = true;
-    }
-  });
-  const sheet = scanSheet();
-  sheet.visible = false;
-  scene.add(sheet);
-  let scan = null;
-
-  // Part centres for labels, measured once in the model's own space.
   robot.model.updateMatrixWorld(true);
-  const boxes = new Map();
-  for (const mesh of robot.pickable) {
-    const name = mesh.userData.part;
-    if (!boxes.has(name)) boxes.set(name, new T.Box3());
-    boxes.get(name).expandByObject(mesh);
-  }
-  function anchor(name) {
-    if (name === "#bar")
-      return new T.Vector3(...sortingBar.from).lerp(new T.Vector3(...sortingBar.to), 0.45);
-    // The plate lowered in front, where the robot stops at the flower.
-    if (name === "#ramp") return rampPoint(0.6, "pollen").setY(0.03).setX(0.12);
-    if (name[0] === "@") {
-      const l = launchers[name.slice(1)];
-      return new T.Vector3(l.x, l.y, l.z);
-    }
-    const box = boxes.get(name);
-    if (!box) return null;
-    const c = box.getCenter(new T.Vector3());
-    // Wedges come in a pair: label the one on the right.
-    if (name === "wedges") c.x = box.max.x - 0.03;
-    return c;
+  const surfaces = [];
+  robot.model.traverseVisible((mesh) => {
+    if (mesh.isMesh && mesh.userData.part) surfaces.push(mesh);
+  });
+  const chapters = new Map();
+  for (const [id, entries] of Object.entries(notes)) {
+    chapters.set(
+      id,
+      entries.map(([part, text, hint], i) => ({
+        text,
+        anchor:
+          part === "tubing" && robot.tubing
+            ? { mesh: robot.model, point: robot.tubing.bearing }
+            : bindAnchor(surfaces, part, hint),
+        bottom: id === "full" ? i === 0 : ["flower", "drive", "wedges"].includes(id) || i === 2,
+      })),
+    );
   }
   const layer = document.createElement("div");
   layer.className = "callouts";
   layer.setAttribute("aria-hidden", "true");
   stage.append(layer);
+  const shots = routes.map(({ kind, line, release }) => {
+    const tag = document.createElement("span");
+    tag.className = "shot-label";
+    tag.style.color = "#" + line.material.color.getHexString();
+    tag.textContent = kind === "pollen" ? "Pollen shot" : "Nectar shot";
+    return { line, release, tag };
+  });
   let labels = [];
+  let shooting = false;
   function setNotes(id) {
-    for (const old of labels) {
-      old.el.classList.remove("in");
-      setTimeout(() => old.el.remove(), 400);
+    robot.tubing?.highlight(id === "intake");
+    layer.replaceChildren();
+    shooting = id === "full" || id === "launcher";
+    for (const { line, release, tag } of shots) {
+      // Intake and transfer show the route inside the machine, before release.
+      line.geometry.setDrawRange(0, shooting ? Infinity : release + 1);
+      if (shooting) layer.append(tag);
     }
-    labels = (notes[id] ?? [])
-      .map(([name, text], i) => {
-        const point = anchor(name);
-        if (!point) return null;
-        const el = document.createElement("div");
-        el.className = "callout";
-        el.innerHTML = '<i class="dot"></i><i class="lead"></i><b></b>';
-        el.querySelector("b").textContent = text;
-        el.style.setProperty("--delay", 0.55 + i * 0.18 + "s");
-        layer.append(el);
-        return { el, point, dir: null };
-      })
-      .filter(Boolean);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => labels.forEach((l) => l.el.classList.add("in"))),
-    );
+    labels = [];
+    for (const { text, anchor, bottom } of chapters.get(id) ?? []) {
+      if (!anchor) continue;
+      const el = document.createElement("div");
+      el.className = "callout";
+      el.hidden = true;
+      el.innerHTML = '<i class="dot"></i><i class="lead"></i><b></b>';
+      const tag = el.querySelector("b");
+      tag.textContent = text;
+      layer.append(el);
+      labels.push({ el, tag, anchor, bottom });
+    }
   }
 
-  const screen = new T.Vector3(),
-    middle = new T.Vector3(),
-    world = new T.Vector3();
+  const screen = new T.Vector3();
+  const prev = new T.Vector3();
+  // Intersect the released portion of the dashed line with a row above
+  // the mechanism labels. Both the line and label use the same camera.
+  function shotX({ line, release }, row) {
+    const p = line.geometry.attributes.position;
+    prev.fromBufferAttribute(p, release).project(cam);
+    for (let i = release + 1; i < p.count; i++) {
+      screen.fromBufferAttribute(p, i).project(cam);
+      if (Math.abs(screen.z) > 1) break;
+      if (prev.y < row && screen.y >= row)
+        return T.MathUtils.lerp(prev.x, screen.x, (row - prev.y) / (screen.y - prev.y));
+      prev.copy(screen);
+    }
+    return NaN;
+  }
+  function placeShots(width, height, y) {
+    const row = 1 - 2 * y / height;
+    for (const s of shots) {
+      s.x = (shotX(s, row) + 1) * width * 0.5;
+      s.width ??= s.tag.offsetWidth;
+    }
+    const [a, b] = shots;
+    const left = a.x < b.x ? a : b;
+    const right = left === a ? b : a;
+    if (left.x > left.width + 18 && right.x < width - right.width - 18) {
+      positionShot(left, left.x - left.width - 10, y, true);
+      positionShot(right, right.x + 10, y, false);
+    } else {
+      // Near an edge, move the pair into the clear space beside the paths.
+      // When neither path reaches this row, leave a centred colour key.
+      const total = a.width + b.width + 14;
+      let start = (width - total) / 2;
+      if (left.x <= left.width + 18) start = width - total - 8;
+      else if (right.x >= width - right.width - 18) start = 8;
+      positionShot(a, start, y, false);
+      positionShot(b, start + a.width + 14, y, false);
+    }
+  }
+  function positionShot({ tag }, x, y, before) {
+    tag.classList.toggle("before", before);
+    tag.style.transform = `translate3d(${x.toFixed(1)}px,${y}px,0)`;
+  }
   function place(width, height) {
-    // The renderer only updates the camera when it draws, so do it here.
     cam.updateMatrixWorld();
-    middle.copy(target).project(cam);
-    const mx = (middle.x * 0.5 + 0.5) * width,
-      my = (-middle.y * 0.5 + 0.5) * height;
-    const taken = [];
+    const reach = Math.min(104, Math.min(width, height) * 0.19);
+    const controlsAbove = innerWidth > 900 && innerHeight > 500;
+    let top = controlsAbove ? 90 : 20;
+    if (shooting) {
+      const row = controlsAbove ? Math.max(92, height * 0.16) : Math.min(40, height * 0.09);
+      placeShots(width, height, row);
+      top = row + 32;
+    }
     for (const l of labels) {
-      world.copy(l.point).add(robot.model.position);
-      screen.copy(world).project(cam);
-      const x = (screen.x * 0.5 + 0.5) * width,
-        y = (-screen.y * 0.5 + 0.5) * height;
-      // Point the leader away from the middle of the robot, smoothed so it
-      // swings gently as the camera turns.
-      let dx = x - mx,
-        dy = y - my;
-      const len = Math.hypot(dx, dy) || 1;
-      dx /= len;
-      dy = Math.min(dy / len, -0.35);
-      if (l.dir) {
-        l.dir[0] += (dx - l.dir[0]) * 0.08;
-        l.dir[1] += (dy - l.dir[1]) * 0.08;
-      } else l.dir = [dx || 1, dy];
-      const [ux, uy] = l.dir;
-      const n = Math.hypot(ux, uy) || 1,
-        reach = Math.min(110, width * 0.11);
-      const ex = (ux / n) * reach;
-      let ey = (uy / n) * reach;
-      // Keep the name on the stage: flip it to the other side of its
-      // leader when it would run off the edge.
-      const tag = (l.tag ??= l.el.querySelector("b").offsetWidth || 150) + 10;
-      let left = ex < 0;
-      if (!left && x + ex + tag > width - 16) left = true;
-      else if (left && x + ex - tag < 16) left = false;
-      // Lift a name clear of any placed before it.
-      const from = x + ex + (left ? -tag : 0);
-      for (let tries = 0; tries < 4; tries++) {
-        const hit = taken.find(
-          (b) => Math.abs(b.y - (y + ey)) < 34 && from < b.x + b.w && b.x < from + tag,
-        );
-        if (!hit) break;
-        ey = hit.y - 36 - y;
+      const { mesh, point } = l.anchor;
+      mesh.localToWorld(screen.copy(point)).project(cam);
+      l.x = (screen.x * 0.5 + 0.5) * width;
+      l.y = (-screen.y * 0.5 + 0.5) * height;
+      l.el.hidden = Math.abs(screen.z) > 1 || l.x < 5 || l.y < 5 || l.x > width - 5 || l.y > height - 5;
+    }
+    for (const l of labels) {
+      if (l.el.hidden) continue;
+      const { x, y } = l;
+      // Match the order on screen so the two launchers' lines don't cross as we orbit.
+      const other = labels.find((b) => b !== l && b.bottom === l.bottom);
+      // A single label stays put while the mechanism swings through the centre.
+      const left = other ? x < other.x : (l.left ??= x < width / 2);
+      // Run the leader under the opaque tag so it meets the border at any angle.
+      const half = (l.width ??= l.tag.offsetWidth) / 2;
+      const edge = half + 10;
+      const offset = half + reach * 0.56;
+      let cx = T.MathUtils.clamp(x + (left ? -offset : offset), edge, width - edge);
+      if (other && !other.el.hidden) {
+        const bound = width / 2;
+        cx = left ? Math.min(cx, bound - half - 4) : Math.max(cx, bound + half + 4);
       }
-      taken.push({ x: from, y: y + ey, w: tag });
+      const ex = cx - x;
+      let ey = l.bottom ? reach : -reach;
+      if (y + ey < top || y + ey > height - 23) ey *= -1;
+      ey = T.MathUtils.clamp(y + ey, top, height - 23) - y;
       l.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       l.el.style.setProperty("--len", Math.hypot(ex, ey).toFixed(1) + "px");
       l.el.style.setProperty("--angle", Math.atan2(ey, ex).toFixed(3) + "rad");
       l.el.style.setProperty("--ex", ex.toFixed(1) + "px");
       l.el.style.setProperty("--ey", ey.toFixed(1) + "px");
-      l.el.classList.toggle("left", left);
-      l.el.hidden = screen.z > 1 || x < 0 || y < 0 || x > width || y > height;
     }
   }
 
@@ -322,20 +345,12 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
   return {
     resize(width, height) {
       scale.value = renderer.domElement.height / (2 * Math.tan(T.MathUtils.degToRad(cam.fov / 2)));
+      for (const label of labels) label.width = null;
+      for (const shot of shots) shot.width = null;
       place(width, height);
     },
-    // Hide the robot until the scan plays; calm shows it straight away.
-    hold(calm) {
-      cut.constant = calm ? 10 : -0.02;
-    },
-    entrance(done) {
-      scan = { t: 0, done };
-      sheet.visible = true;
-    },
-    get scanning() {
-      return !!scan;
-    },
     launch(kind, origin) {
+      if (light) return;
       const burst = bursts.find((b) => b.kind === kind);
       burst.age = 0;
       burst.origin.copy(origin);
@@ -345,22 +360,7 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
     // Called every frame after the balls move.
     update(dt, still, balls, width, height) {
       if (!still) time += dt;
-      field.material.uniforms.time.value = time;
-
-      if (scan) {
-        scan.t += still ? 10 : dt;
-        const p = Math.min(1, scan.t / 2.1),
-          e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
-        const h = -0.03 + e * 0.56;
-        cut.constant = p >= 1 ? 10 : h;
-        sheet.position.y = h;
-        sheet.material.uniforms.strength.value = Math.min(1, p * 6) * (1 - Math.max(0, p - 0.8) / 0.2);
-        if (p >= 1) {
-          scan.done?.();
-          scan = null;
-          sheet.visible = false;
-        }
-      }
+      if (field) field.material.uniforms.time.value = time;
 
       for (const kind in trails) {
         const { points, history } = trails[kind],
@@ -418,7 +418,7 @@ export function createFx({ scene, renderer, robot, cam, stage, target }) {
       }
 
       place(width, height);
-      return !!scan || bursts.some((b) => b.points.visible);
+      return bursts.some((b) => b.points.visible);
     },
   };
 }

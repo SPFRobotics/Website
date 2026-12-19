@@ -7,15 +7,19 @@
   // ---------- The hive behind the team: one comb across the whole scene, filled with honey around the team ----------
   const team = $(".hero-team"),
     R = Math.max(20, Math.min(46, innerWidth / 31));
+  let photoHeight;
   LiveComb($(".hero-hive"), {
     R,
     originY: (H) => H,
+    onFit() {
+      photoHeight = team.clientHeight;
+    },
     cell(x, y, q, r, W, H) {
-      const e = Math.hypot((x - W / 2) / Math.min(W * 0.46, 780), (H - y) / (team.clientHeight * 0.84)),
+      const e = Math.hypot((x - W / 2) / Math.min(W * 0.46, 780), (H - y) / (photoHeight * 0.84)),
         n = Hex.hash(q, r);
       return e + n * 0.02 < 0.97
         ? { fill: Hex.honey[(n * 4) | 0], hot: "#ffe391", gap: 2 }
-        : { line: "rgba(255,255,255,.06)", hot: "#383ebb", gap: 3 };
+        : { line: "rgba(255,255,255,.045)", fill: n > .91 ? "#2d309f" : null, hot: "#383ebb", gap: 3 };
     },
   });
 
@@ -29,6 +33,13 @@
     .map((s) => `<span>${s}</span>`)
     .join(" ");
   h1.append(cv);
+  const flight = document.createElement("div");
+  flight.className = "hero-flight";
+  flight.setAttribute("aria-hidden", "true");
+  flight.innerHTML = `<svg viewBox="0 0 100 60" fill="none" stroke="#ffdc71" stroke-width="2.4"
+    stroke-dasharray="4 7" stroke-linecap="round">
+    <path d="M2 51C26 52 67 38 55 18S18 40 57 42Q78 43 96 24"/></svg>${BEE_SVG}`;
+  h1.after(flight);
   let cells = [],
     mask,
     W,
@@ -42,6 +53,12 @@
       css = getComputedStyle(h1),
       size = parseFloat(css.fontSize);
     if (!box.width) return;
+    const right = Math.max(...$$("span", h1).map((el) => el.getBoundingClientRect().right));
+    const space = box.left + hero.clientWidth - 2 * box.left - right;
+    flight.hidden = space < 90;
+    flight.style.width = Math.min(150, space - 14) + "px";
+    flight.style.top = h1.offsetTop + box.height / 2 + "px";
+    if (window.RR_LIGHT || typeof OffscreenCanvas === "undefined" || isCalm()) return;
     d = rrPixels(2);
     W = box.width;
     H = box.height;
@@ -89,7 +106,8 @@
     g.clearRect(0, 0, W, H);
     for (const c of cells) {
       const z = Math.hypot(c.x - mx, c.y - my);
-      c.h = z < reach ? Math.max(c.h, Math.min((1 - z / reach) * 1.7, c.h + dt * 6)) : c.h;
+      if (t - Cursor.time < 180 && z < reach)
+        c.h = Math.max(c.h, Math.min((1 - z / reach) * 1.7, c.h + dt * 6));
       c.h = Math.max(0, c.h - dt * 0.9);
       if (!c.h) continue;
       busy = true;
@@ -107,10 +125,14 @@
       raf = requestAnimationFrame(tick);
     }
   });
-  document.fonts.load("700 100px Unbounded").finally(() => {
+  document.addEventListener("calmchange", () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    g.clearRect(0, 0, cv.width, cv.height);
     build();
-    new ResizeObserver(build).observe(h1);
   });
+  document.fonts.load("700 100px Unbounded").finally(build);
+  new ResizeObserver(build).observe(h1.parentElement);
 
   // ---------- The robot picture: drawing to real thing, once ----------
   const pic = $(".blueprint");
@@ -125,14 +147,14 @@
       { threshold: 0.5 },
     ).observe(pic);
 
-  // ---------- "We're a hive": 15 of us, our logo and three bees make one perfect hexagon ----------
+  // Fifteen portraits, three illustrations and the team's logo.
   const box = $("#faces"),
     people = [...ROSTER],
-    spare = { "0,0": 1, "2,4": 1, "4,0": 1 },
+    spare = { "0,0": "bee", "2,4": "plate", "4,0": "controller" },
     said = $("#faces-name");
   // Pointing shows names; on a touch screen a tap opens the team page instead.
   if (matchMedia("(hover: none)").matches)
-    said.textContent = "Every cell is one of us. Tap to meet the team.";
+    said.textContent = "Tap a photo to meet the competition team.";
   const idle = said.textContent;
   let html = "";
   [3, 4, 5, 4, 3].forEach((n, r) => {
@@ -144,12 +166,13 @@
           ? `<span class="logo">${markSVG()}</span>`
           : p
             ? `<span data-who="${esc(p.name)}, ${esc(p.role)}"><img src="images/team/${p.photo}.webp" width="600" height="693" alt="" loading="lazy"></span>`
-            : `<span class="spare">${BEE_SVG}</span>`;
+            : `<span class="spare">${HiveArt(spare[`${r},${q}`] ?? "bee")}</span>`;
     }
     html += "</div>";
   });
   box.innerHTML = html;
   box.addEventListener("pointerover", (e) => {
+    if (e.pointerType === "touch") return;
     const c = e.target.closest("[data-who]");
     said.textContent = c ? c.dataset.who : idle;
   });

@@ -33,6 +33,7 @@ FTC.use((v) => {
     raf = 0,
     wait = 0,
     playing = false,
+    resume = null,
     seen = false,
     started = false,
     v0;
@@ -47,7 +48,7 @@ FTC.use((v) => {
     btn = $(".play", box),
     frames = $(".frames", box);
   const label = () => {
-    btn.textContent = playing ? "Pause" : "Play them all";
+    btn.textContent = playing ? "Pause" : resume && !raf ? "Resume" : "Play them all";
   };
   const tip = (el, n) => {
     $(".beam", el).style.transform = `rotate(${n % 2 ? 13 : -13}deg)`;
@@ -55,6 +56,8 @@ FTC.use((v) => {
   function show(i, animate = true) {
     cancelAnimationFrame(raf);
     clearTimeout(wait);
+    resume = null;
+    label();
     at = (i + list.length) % list.length;
     const m = list[at],
       most = Math.ceil(Math.max(150, ...list.map((x) => Math.max(x.us, x.them))) / 10);
@@ -78,13 +81,18 @@ FTC.use((v) => {
       ].forEach(([el, pts, tips]) => {
         const n = Math.round(pts * p),
           k = Math.min(tips, Math.floor(tips * p * 1.04 + 0.001));
-        $("b", el).textContent = n;
-        $(".tips", el).textContent = `${k} ${k === 1 ? "tip" : "tips"}`;
-        [...$(".race", el).children].forEach((c, j) => {
-          const f = Math.max(0, Math.min(1, n / 10 - j));
-          c.style.setProperty("--f", f);
-        });
+        if (el.points !== n) {
+          el.points = n;
+          $("b", el).textContent = n;
+          [...$(".race", el).children].forEach((c, j) => {
+            const f = Math.max(0, Math.min(1, n / 10 - j));
+            if (c.fraction === f) return;
+            c.fraction = f;
+            c.style.setProperty("--f", f);
+          });
+        }
         if (el.k !== k) {
+          $(".tips", el).textContent = `${k} ${k === 1 ? "tip" : "tips"}`;
           tip(el, k);
           if (k > (el.k || 0) && p < 1 && p > 0) {
             const r = $(".seesaw", el).getBoundingClientRect();
@@ -95,6 +103,9 @@ FTC.use((v) => {
         }
       });
     const end = () => {
+      raf = 0;
+      resume = null;
+      label();
       paint(1);
       box.classList.add("over");
       verdict.textContent =
@@ -110,19 +121,27 @@ FTC.use((v) => {
         }, 2100);
     };
     us.k = them.k = undefined;
+    us.points = them.points = undefined;
     if (!animate || isCalm()) return end();
-    const t0 = performance.now(),
-      run = (t) => {
-        const p = Math.min(1, (t - t0) / 2300),
+    let elapsed = 0;
+    resume = () => {
+      const t0 = performance.now() - elapsed;
+      const run = (t) => {
+        elapsed = Math.max(0, t - t0);
+        const p = isCalm() ? 1 : Math.min(1, elapsed / 2300),
           e = p < 0.5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
         paint(e);
         if (p < 1) raf = requestAnimationFrame(run);
         else end();
       };
+      raf = requestAnimationFrame(run);
+    };
     paint(0);
-    raf = requestAnimationFrame(run);
+    resume();
   }
   const pause = () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
     playing = false;
     clearTimeout(wait);
     label();
@@ -131,9 +150,23 @@ FTC.use((v) => {
     if (playing) return pause();
     playing = true;
     label();
+    if (resume) {
+      // A tap during the automatic preview turns on the playlist. Keep
+      // its current frame loop, restarting only when previously paused.
+      if (!raf) resume();
+      return;
+    }
     show(started && box.classList.contains("over") ? at + 1 : at);
     started = true;
   };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && playing) pause();
+  });
+  document.addEventListener("calmchange", () => {
+    if (!isCalm() || !list.length) return;
+    pause();
+    show(at, false);
+  });
   box.addEventListener("click", (e) => {
     const go = e.target.closest("[data-go]"),
       pick = e.target.closest("[data-m]");
@@ -145,12 +178,13 @@ FTC.use((v) => {
   new IntersectionObserver(
     ([e]) => {
       seen = e.isIntersecting;
-      if (seen && !started && list.length && !isCalm()) {
+      if (!seen && playing) pause();
+      if (e.intersectionRatio >= 0.35 && !started && list.length && !isCalm()) {
         started = true;
         show(0);
       }
     },
-    { threshold: 0.55 },
+    { threshold: [0, 0.35] },
   ).observe(box);
   FTC.use((v) => {
     const same = list.length === v.matches.length;

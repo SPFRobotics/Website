@@ -1,0 +1,29 @@
+/* Illustrations in decorative cells. The charts use their own scales. */
+.hive-stamp {
+  position: absolute;
+  top: 100%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.hive-stamp svg { width: 100%; }
+.hive-stamp .bee-svg { rotate: -12deg; }
+.aside .hive-icon { width: clamp(54px, 6vw, 72px); }
+.hive-faces .spare .hive-icon { width: 66%; rotate: -9deg; }
+.hive-faces div:nth-child(3) .spare .hive-icon { width: 78%; rotate: 7deg; }
+.hero-flight {
+  position: absolute;
+  right: var(--pad);
+  translate: 0 -50%;
+  display: flex;
+  align-items: start;
+  pointer-events: none;
+  opacity: 0;
+}
+.hero-flight[style] { opacity: 1; }
+.hero-flight svg:first-child { width: 61%; margin-top: 8%; }
+.hero-flight .bee-svg { width: 39%; rotate: -15deg; }
+@media (hover: none) {
+  .hero-flight .wing, .hive-stamp .wing, .hive-faces .bee-svg, .hive-faces .wing, .aside .wing {
+    animation: none;
+  }
+}
